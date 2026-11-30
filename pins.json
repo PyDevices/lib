@@ -1,7 +1,7 @@
 {
   "omnipython": {
     "repository": "PyDevices/omnipython",
-    "ref": "v0.8.2.dev3"
+    "ref": "v0.8.2.dev4"
   },
   "boards": {
     "repository": "PyDevices/omnipython",
