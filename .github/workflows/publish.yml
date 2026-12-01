@@ -18,6 +18,14 @@ name: Publish the index
 # build that fails leaves its pin there, and the next build fails the same way
 # until the pin is fixed.)
 #
+# The deploys queue in a group of their own. In the builds' group, a run's
+# deploy would arrive as the newest pending job and cancel a later run's
+# pending build, and the deploy carries only the pins its own build saw: the
+# later release would never reach the index. With two groups, a pending build
+# is only ever replaced by a newer build, and a pending deploy only by the
+# deploy of a build that started after its own finished, so the one that runs
+# carries every pin the replaced one did.
+#
 # A merge to omnipython's main that touches board_configs/ or drivers/ sends the
 # same dispatch with the `boards` profile and the merge commit. The run lays
 # that commit's two folders over the pinned omnipython release (tools/pins.py),
@@ -145,9 +153,10 @@ jobs:
     # Like build: a rebuild from the pins as they are skips record, and a job
     # with a skipped job anywhere upstream is skipped too unless it says so.
     if: ${{ !failure() && !cancelled() && needs.build.result == 'success' }}
-    # The same queue as the build, so two deploys never overlap.
+    # A queue of its own, so two deploys never overlap and a deploy never
+    # replaces a later run's pending build.
     concurrency:
-      group: omnipython-lib-publication-queue
+      group: omnipython-lib-deploy-queue
       cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
