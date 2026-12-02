@@ -12,6 +12,18 @@ A release in any of the source repositories sends this repository a request nami
 
 When a package moves to a new repository, its entry in `pins.json` names the new one and lists the old under `formerly`. An omnipython release made before the move still names the old repository in its `lib-lock.json`; the build takes the package from the new one at the pinned tag.
 
+## A channel for each kind of board
+
+Each package is on the index three ways: as `.py` source (`package/py/`), as
+`.mpy` files for MicroPython's bytecode version (`package/6/`), and as `.mpy`
+files for each CircuitPython major version (`package/10.x/`, `package/11.x/`).
+CircuitPython reads `.mpy` files of its own, not MicroPython's, so each of its
+channels is compiled by that major's mpy-cross, which the build makes from the
+CircuitPython release tag named in `publish.yml` with
+[`tools/cp_mpy_cross.py`](../../tools/cp_mpy_cross.py). A file with native or
+viper code is source on every channel, since one compiled copy would only run
+on one kind of chip.
+
 ## Adafruit's bundle
 
 Each build also copies one release of [Adafruit's CircuitPython library bundle](https://github.com/adafruit/Adafruit_CircuitPython_Bundle), the one `pins.json` names under `adafruit`, to `adafruit/` with [`tools/adafruit.py`](../../tools/adafruit.py). It has a folder of `.mpy` files for each CircuitPython major version the release has (`package/10.x/`, for example), each library's license text under `license/`, and an `index.json` naming the release. A library under a license other than a permissive one is copied as its Python source. [`adafruit-refresh.yml`](../../.github/workflows/adafruit-refresh.yml) checks for a newer bundle release every day and requests a build when there is one.
