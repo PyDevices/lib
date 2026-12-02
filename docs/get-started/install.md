@@ -11,7 +11,7 @@ import omip
 omip.install("omnipython")
 ```
 
-If the board is offline, `omip` joins the network in `secrets.py` or `settings.toml`, and with neither it asks you, saving what you type only if you say so. It looks for the package here and then on micropython-lib, and brings what the package needs from both. It takes the arguments of `mip.install`, so `omip.install("omnipython", mpy=False)` gets `.py` source instead of `.mpy` files for your board's bytecode version.
+If the board is offline, `omip` joins the network in `secrets.py` or `settings.toml`, and with neither it asks you, saving what you type only if you say so. It looks for the package here and then on micropython-lib, and brings what the package needs from both. It takes the arguments of `mip.install`, so `omip.install("omnipython", mpy=False)` gets `.py` source instead of `.mpy` files for your board's bytecode version, or on CircuitPython 10 and 11 for its major version.
 
 If it can't finish, `omip` raises `OSError`. A program with no one at the REPL passes `prompt=False`, so it never waits for an answer.
 
@@ -30,7 +30,7 @@ import mip
 mip.install("github:PyDevices/omnipython/lib/omip.py")
 ```
 
-On CircuitPython, copy [`omip.py`](https://github.com/PyDevices/omnipython/blob/main/lib/omip.py) to `lib/` on the CIRCUITPY drive. To let `import mip` work there too, copy [`mip.py`](https://github.com/PyDevices/omnipython/blob/main/board_configs/cp/mip.py) beside it; don't put that file on MicroPython, whose own `mip` it would hide. Installing on the board needs a writable drive, which `omip` explains if it isn't, and `aioble` and the other micropython-lib packages are left out, because CircuitPython's libraries come from `circup`.
+On CircuitPython, copy [`omip.py`](https://github.com/PyDevices/omnipython/blob/main/lib/omip.py) to `lib/` on the CIRCUITPY drive. To let `import mip` work there too, copy [`mip.py`](https://github.com/PyDevices/omnipython/blob/main/board_configs/cp/mip.py) beside it; don't put that file on MicroPython, whose own `mip` it would hide. Installing on the board needs a writable drive, which `omip` explains if it isn't, and `aioble` and the other micropython-lib packages are left out, because on CircuitPython `omip` brings what a package needs from Adafruit's bundle instead.
 
 ## With plain mip
 
@@ -47,6 +47,12 @@ mip.install("omnipython", index="https://lib.omnipython.org")
 
 ```bash
 mpremote mip install --index https://lib.omnipython.org omnipython
+```
+
+[mcuctl](https://github.com/PyDevices/mcuctl) does the same by `omip`'s rules, so what a package needs from micropython-lib or Adafruit's bundle comes too, and it works on CircuitPython as well:
+
+```bash
+mcuctl omip omnipython
 ```
 
 ## With the unix port
