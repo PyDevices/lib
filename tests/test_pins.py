@@ -31,7 +31,6 @@ PINS = {
     "boards": {"repository": "PyDevices/omnipython", "ref": None},
     "palettes": {"repository": "PyDevices/omnipython", "ref": "palettes-v0.0.15rc1"},
     "pdwidgets": {"repository": "PyDevices/omnipython", "ref": None},
-    "iconkit": {"repository": "PyDevices/omnipython", "ref": None},
     "pygraphics": {"repository": "PyDevices/pygraphics", "ref": "v0.1.0"},
     "adafruit": {"repository": "adafruit/Adafruit_CircuitPython_Bundle", "ref": "20261101"},
 }
@@ -98,14 +97,14 @@ class Applying(Checkout):
 
     def test_a_folder_release_pins_its_own_profile(self):
         self.use(self.clone("a"))
-        pins.apply("iconkit", "PyDevices/omnipython", "iconkit-v0.1.0.dev1")
-        self.assertEqual(pins.load()["iconkit"]["ref"], "iconkit-v0.1.0.dev1")
+        pins.apply("pdwidgets", "PyDevices/omnipython", "pdwidgets-v0.1.0.dev1")
+        self.assertEqual(pins.load()["pdwidgets"]["ref"], "pdwidgets-v0.1.0.dev1")
 
     def test_a_folder_profile_refuses_another_folders_tag(self):
         self.use(self.clone("a"))
-        for args in (("iconkit", "PyDevices/omnipython", "palettes-v0.0.16"),
-                     ("iconkit", "PyDevices/omnipython", "v0.1.0"),
-                     ("omnipython", "PyDevices/omnipython", "iconkit-v0.1.0")):
+        for args in (("pdwidgets", "PyDevices/omnipython", "palettes-v0.0.16"),
+                     ("pdwidgets", "PyDevices/omnipython", "v0.1.0"),
+                     ("omnipython", "PyDevices/omnipython", "pdwidgets-v0.1.0")):
             with self.assertRaises(SystemExit, msg=args):
                 pins.apply(*args)
 

@@ -15,10 +15,6 @@
     "repository": "PyDevices/omnipython",
     "ref": "pdwidgets-v0.0.26"
   },
-  "iconkit": {
-    "repository": "PyDevices/omnipython",
-    "ref": "iconkit-v0.1.0"
-  },
   "pygraphics": {
     "repository": "PyDevices/pygraphics",
     "ref": "v0.2.1"
