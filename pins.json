@@ -21,7 +21,7 @@
   },
   "audioinstruments": {
     "repository": "PyDevices/audioinstruments",
-    "ref": "v0.5.4.dev2",
+    "ref": "v0.5.4",
     "formerly": [
       "PyDevices/audiocomponents"
     ]
