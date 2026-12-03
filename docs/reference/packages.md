@@ -8,6 +8,7 @@ The packages come from these repositories:
 | --- | --- |
 | [omnipython](https://github.com/PyDevices/omnipython) | `omnipython` (the display, audio, event and timing libraries), `omnipython-desktop`, `bledev`, `midiports`, `hmilink`, `palettes`, `pdwidgets`, the `usb-*` packages, every board config and every driver |
 | [pygraphics](https://github.com/PyDevices/pygraphics) | `pygraphics` |
+| [omnipython-builds](https://github.com/PyDevices/omnipython-builds) | `pngio`, as a native module for stock MicroPython, one build per architecture |
 | [audioinstruments](https://github.com/PyDevices/audioinstruments), [audioeffects](https://github.com/PyDevices/audioeffects) | `audioinstruments`, `audioeffects` |
 | [apps](https://github.com/PyDevices/apps) | `applibs`: one package holding every library in the repository's `lib/` (appkit, chatclient, controlkit, sayso and the rest), each imported under its own name |
 

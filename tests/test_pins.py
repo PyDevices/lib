@@ -32,6 +32,7 @@ PINS = {
     "palettes": {"repository": "PyDevices/omnipython", "ref": "palettes-v0.0.15rc1"},
     "pdwidgets": {"repository": "PyDevices/omnipython", "ref": None},
     "pygraphics": {"repository": "PyDevices/pygraphics", "ref": "v0.1.0"},
+    "pngio": {"repository": "PyDevices/omnipython-builds", "ref": "pngio-v0.1.0"},
     "adafruit": {"repository": "adafruit/Adafruit_CircuitPython_Bundle", "ref": "20261101"},
 }
 
@@ -108,6 +109,16 @@ class Applying(Checkout):
             with self.assertRaises(SystemExit, msg=args):
                 pins.apply(*args)
 
+    def test_pngio_takes_its_own_prefixed_tag(self):
+        self.use(self.clone("a"))
+        pins.apply("pngio", "PyDevices/omnipython-builds", "pngio-v0.1.1.dev0")
+        self.assertEqual(pins.load()["pngio"]["ref"], "pngio-v0.1.1.dev0")
+        for args in (("pngio", "PyDevices/omnipython-builds", "v0.1.1"),
+                     ("pngio", "PyDevices/omnipython-builds", "ttfio-v0.1.1"),
+                     ("pygraphics", "PyDevices/pygraphics", "pngio-v0.1.1")):
+            with self.assertRaises(SystemExit, msg=args):
+                pins.apply(*args)
+
     def test_adafruits_bundle_takes_its_date_tag(self):
         self.use(self.clone("a"))
         pins.apply("adafruit", "adafruit/Adafruit_CircuitPython_Bundle", "20261110")
@@ -146,6 +157,18 @@ class Verifying(unittest.TestCase):
         self.bundle("20261101")
         with redirect_stdout(StringIO()), self.assertRaisesRegex(SystemExit, "bundle 20261101"):
             pins.verify(self.index)
+
+    def test_a_prefixed_tag_is_checked_against_its_version(self):
+        self.bundle("20261110")
+        pins.save({**pins.load(), "pngio": {"repository": "PyDevices/omnipython-builds", "ref": "pngio-v0.1.0"}})
+        with redirect_stdout(StringIO()), self.assertRaisesRegex(SystemExit, "pngio: not in the index"):
+            pins.verify(self.index)
+        latest = self.index / "package" / "py" / "pngio" / "latest.json"
+        latest.parent.mkdir(parents=True)
+        latest.write_text(json.dumps({"version": "0.1.0"}))
+        with redirect_stdout(StringIO()) as out:
+            pins.verify(self.index)
+        self.assertIn("pngio 0.1.0", out.getvalue())
 
     def test_no_copy_fails(self):
         with redirect_stdout(StringIO()), self.assertRaisesRegex(SystemExit, "no adafruit/index.json"):

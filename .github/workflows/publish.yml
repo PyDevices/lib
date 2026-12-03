@@ -43,7 +43,7 @@ on:
   workflow_dispatch:
     inputs:
       profile:
-        description: Profile to record (omnipython, boards, palettes, pdwidgets, pygraphics, audioinstruments, audioeffects, applibs, adafruit). Empty rebuilds from the pins as they are.
+        description: Profile to record (omnipython, boards, palettes, pdwidgets, pygraphics, pngio, audioinstruments, audioeffects, applibs, adafruit). Empty rebuilds from the pins as they are.
         default: ""
         type: string
       repository:

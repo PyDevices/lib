@@ -63,6 +63,11 @@ UPSTREAM_INDEX = "https://micropython.org/pi/v2"
 #: Profiles whose tag names a folder of the library repository.
 FOLDER_PROFILES = ("palettes", "pdwidgets")
 
+#: Profiles tagged ``<profile>-vX.Y.Z``: the folder profiles, and pngio, one of
+#: several packages omnipython-builds releases, whose index entry is its native
+#: module from that release.
+PREFIXED_PROFILES = FOLDER_PROFILES + ("pngio",)
+
 #: The profile whose ref is a commit of the library repository, and the
 #: folders that commit supplies over the pinned release.
 BOARDS_PROFILE = "boards"
@@ -73,7 +78,7 @@ COMMIT = re.compile(r"^[0-9a-f]{40}$")
 ADAFRUIT_PROFILE = "adafruit"
 DATE_TAG = re.compile(r"^[0-9]{8}$")
 
-TAG = re.compile(r"^(?:(?:palettes|pdwidgets)-)?v[0-9]+\.[0-9]+\.[0-9]+(?:(?:a|b|rc)[0-9]+|\.dev[0-9]+)?$")
+TAG = re.compile(r"^(?:[a-z][a-z0-9]*-)?v[0-9]+\.[0-9]+\.[0-9]+(?:(?:a|b|rc)[0-9]+|\.dev[0-9]+)?$")
 
 
 def load() -> dict:
@@ -107,10 +112,10 @@ def apply(profile: str, repository: str, ref: str) -> None:
         return
     if not TAG.match(ref):
         raise SystemExit(f"{ref!r} is not a release tag (vX.Y.Z, optionally rcN, aN, bN or .devN)")
-    prefix = f"{profile}-" if profile in FOLDER_PROFILES else ""
+    prefix = f"{profile}-" if profile in PREFIXED_PROFILES else ""
     if prefix and not ref.startswith(prefix):
         raise SystemExit(f"profile {profile!r} takes a tag starting {prefix!r}, not {ref!r}")
-    if not prefix and ref.split("-")[0] in FOLDER_PROFILES:
+    if not prefix and not ref.startswith("v"):
         raise SystemExit(f"profile {profile!r} takes a plain vX.Y.Z tag, not {ref!r}")
     pins[profile]["ref"] = ref
     if profile == "omnipython" and pins.get(BOARDS_PROFILE, {}).get("ref"):
@@ -261,7 +266,7 @@ def verify(index: Path) -> None:
             if pin["ref"]:
                 want = pin["ref"].split("-v", 1)[-1].removeprefix("v")
         else:
-            want = pin["ref"].removeprefix("v")
+            want = pin["ref"].split("-v", 1)[-1].removeprefix("v")
         latest = published / name / "latest.json"
         if not latest.is_file():
             bad.append(f"{name}: not in the index")
