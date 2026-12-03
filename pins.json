@@ -1,11 +1,11 @@
 {
   "omnipython": {
     "repository": "PyDevices/omnipython",
-    "ref": "v0.8.3.dev3"
+    "ref": "v0.8.3.dev4"
   },
   "boards": {
     "repository": "PyDevices/omnipython",
-    "ref": "862a99b5008292b6866f51074a2b763b895ba7ef"
+    "ref": null
   },
   "palettes": {
     "repository": "PyDevices/omnipython",
