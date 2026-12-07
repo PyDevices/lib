@@ -163,6 +163,12 @@ jobs:
       - name: Check no package name is also micropython-lib's
         run: python tools/pins.py overlap build/index
 
+      # Each deploy replaces the whole site, so a package list an installing
+      # board read just before it can name a file the new site lacks. Carry
+      # the live site's files over for a day (tools/keep.py).
+      - name: Keep the files the live index names
+        run: python tools/keep.py build/index
+
       - name: Prepare the Pages artifact
         run: touch build/index/.nojekyll
 
