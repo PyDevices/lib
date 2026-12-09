@@ -112,10 +112,23 @@ def _base(source: str) -> str:
     return Path(source).resolve().as_uri()
 
 
-def _get(url: str, tries: int = 3) -> bytes | None:
-    """The body at url, or None when there's nothing there; other failures end the run after tries."""
+#: How many files are read from a site at once. The live index answers 429 to sixteen.
+WORKERS = 4
+
+
+def _sleep(seconds: float) -> None:
+    time.sleep(seconds)
+
+
+def _get(url: str, tries: int = 6) -> bytes | None:
+    """The body at url, or None when there's nothing there; other failures end the run after tries.
+
+    A site that says it is busy (429 or 503) is waited out: for as long as its
+    Retry-After asks, or for twice as long each time, up to a minute.
+    """
     failure: OSError | None = None
     for attempt in range(tries):
+        wait = float(2**attempt)
         try:
             with urllib.request.urlopen(url, timeout=60) as response:
                 return response.read()
@@ -123,13 +136,18 @@ def _get(url: str, tries: int = 3) -> bytes | None:
             if exc.code == 404:
                 return None
             failure = exc
+            if exc.code in (429, 503):
+                retry_after = exc.headers.get("Retry-After", "") if exc.headers else ""
+                if retry_after.strip().isdigit():
+                    wait = max(wait, float(retry_after))
         except urllib.error.URLError as exc:
             if url.startswith("file:"):
                 return None
             failure = exc
         except OSError as exc:
             failure = exc
-        time.sleep(attempt + 1)
+        if attempt + 1 < tries:
+            _sleep(min(wait, 60.0))
     raise SystemExit(f"can't read {url}: {failure}")
 
 
@@ -178,7 +196,7 @@ def carry_one(index: Path, sources: list[str]) -> int:
         return url, target, _get(url)
 
     files: dict[str, str] = {}
-    with ThreadPoolExecutor(max_workers=16) as pool:
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
         for url, target, raw in pool.map(fetch_json, wanted):
             if raw is None:
                 raise SystemExit(f"{url} isn't there, though its index.json lists that version")
@@ -193,7 +211,7 @@ def carry_one(index: Path, sources: list[str]) -> int:
         short, base = item
         return short, base, _get(f"{base}/file/{short[:2]}/{short}")
 
-    with ThreadPoolExecutor(max_workers=16) as pool:
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
         for short, base, data in pool.map(fetch_file, files.items()):
             if data is None or not hashlib.sha256(data).hexdigest().startswith(short):
                 raise SystemExit(f"{base}/file/{short[:2]}/{short} isn't served as its hash says")
