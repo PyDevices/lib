@@ -35,6 +35,12 @@ name: Publish the index
 # Every build also copies the Adafruit bundle release pinned as `adafruit` to
 # adafruit/, for omip on CircuitPython (tools/adafruit.py). adafruit-refresh.yml
 # asks for a run with each new bundle release.
+#
+# Each package keeps its newest final, pre-release and dev release beside the
+# pinned one, carried over from the live index (tools/history.py), so omip
+# still offers a final release after a dev release is published. The `older`
+# input builds other releases too and adds them, which is how an index that
+# lost one gets it back.
 
 on:
   repository_dispatch:
@@ -58,6 +64,10 @@ on:
         description: A test build only. Build the library repository at this branch, tag or commit, record nothing, and deploy it.
         default: ""
         type: string
+      older:
+        description: Older releases to add beside the pinned ones, as profile=ref pairs separated by spaces (omnipython=v0.9.0 pygraphics=v0.3.0). Records nothing.
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -67,6 +77,7 @@ env:
   REPOSITORY: ${{ github.event.client_payload.source_repository || inputs.repository }}
   REF: ${{ github.event.client_payload.source_ref || inputs.ref }}
   TEST_ROOT_REF: ${{ inputs.test-root-ref }}
+  OLDER: ${{ inputs.older }}
   # mpy-cross's bytecode version is the one every board reads (v6.3).
   MPY_CROSS_PIP: mpy-cross==1.29.0.post2
   # CircuitPython reads .mpy files of its own, which change with its major
@@ -143,6 +154,16 @@ jobs:
           export CP_MPY_CROSS="$(python tools/cp_mpy_cross.py --list --out cp-mpy-cross $CP_MPY_CROSS_TAGS)"
           python src/tools/libbuild.py build --root src --out build --base-url "${{ steps.pages.outputs.base_url }}"
 
+      - name: Build the older releases asked for
+        if: env.OLDER != ''
+        run: |
+          pins=()
+          for pin in $OLDER; do pins+=(--pin "$pin"); done
+          python tools/pins.py fetch --out older-src "${pins[@]}"
+          python tools/pins.py lock older-src "${pins[@]}"
+          export CP_MPY_CROSS="$(python tools/cp_mpy_cross.py --list --out cp-mpy-cross $CP_MPY_CROSS_TAGS)"
+          python older-src/tools/libbuild.py build --root older-src --out older
+
       - name: Read the pinned Adafruit bundle
         id: adafruit
         run: echo "tag=$(python -c 'import json; print(json.load(open("pins.json"))["adafruit"]["ref"])')" >> "$GITHUB_OUTPUT"
@@ -162,6 +183,14 @@ jobs:
 
       - name: Check no package name is also micropython-lib's
         run: python tools/pins.py overlap build/index
+
+      # The newest final, pre-release and dev release of each package, from
+      # the older releases just built and then the live index.
+      - name: Keep the older releases
+        run: |
+          sources=()
+          if [ -n "$OLDER" ]; then sources+=(--from older/index); fi
+          python tools/history.py carry build/index "${sources[@]}" --from https://lib.omnipython.org
 
       # Each deploy replaces the whole site, so a package list an installing
       # board read just before it can name a file the new site lacks. Carry

@@ -12,6 +12,12 @@ A release in any of the source repositories sends this repository a request nami
 
 When a package moves to a new repository, its entry in `pins.json` names the new one and lists the old under `formerly`. An omnipython release made before the move still names the old repository in its `lib-lock.json`; the build takes the package from the new one at the pinned tag.
 
+## Older releases stay
+
+The pinned release is what `latest.json` holds, so `mip`, `mpremote` and `omip.install` take it. Beside it, each package keeps its newest final release, its newest pre-release (`a`, `b` or `rc`) and its newest dev release, each listed under `versions` in `index.json` with its own `package/<channel>/<name>/<version>.json`. That's what lets `omip.outdated()` and `omip.update()` offer a final release while the pinned one is a dev release.
+
+The build doesn't make those older releases again. [`tools/history.py`](../../tools/history.py) copies them, and the files they name, from the index it's about to replace, and a newer release of the same kind takes the older one's place. If the live index can't be read, the build stops rather than drop them. A run started by hand can add releases the live index no longer has: its `older` input names them as `profile=ref` pairs (`omnipython=v0.9.0 pygraphics=v0.3.0`), and the build makes them alongside the pinned ones.
+
 ## A channel for each kind of board
 
 Each package is on the index three ways: as `.py` source (`package/py/`), as

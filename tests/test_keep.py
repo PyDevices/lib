@@ -87,6 +87,23 @@ class KeepTest(unittest.TestCase):
         self.assertFalse(self.served(after, b"one"))
         self.assertTrue(self.served(after, b"three"))
 
+    def test_files_of_every_listed_version_are_kept(self):
+        write_index(self.live, {"pkg": {"py": {"a.py": b"dev"}}})
+        # The live index also lists a final, 0.9.0, whose files differ.
+        data = b"final"
+        digest = keep.file_hash(data)
+        (self.live / "file" / digest[:2]).mkdir(parents=True, exist_ok=True)
+        (self.live / "file" / digest[:2] / digest).write_bytes(data)
+        (self.live / "package" / "py" / "pkg" / "0.9.0.json").write_text(json.dumps({"v": 1, "hashes": [["a.py", digest]], "version": "0.9.0"}))
+        index = json.loads((self.live / "index.json").read_text())
+        index["packages"][0]["version"] = "1"
+        index["packages"][0]["versions"]["py"] = ["0.9.0", "1"]
+        (self.live / "index.json").write_text(json.dumps(index))
+        write_index(self.new, {"pkg": {"py": {"a.py": b"new"}}})
+        run(self.new, self.live.as_uri(), 1000)
+        self.assertTrue(self.served(self.new, b"final"))
+        self.assertTrue(self.served(self.new, b"dev"))
+
     def test_first_publish_with_no_live_index(self):
         write_index(self.new, {"pkg": {"py": {"a.py": b"x"}}})
         run(self.new, (Path(self.tmp.name) / "none").as_uri(), 1000)
