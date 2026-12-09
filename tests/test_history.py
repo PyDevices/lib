@@ -193,3 +193,44 @@ class Carrying(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Busy(unittest.TestCase):
+    """A site that answers 429 is waited out, not given up on."""
+
+    def setUp(self):
+        import urllib.error
+        from email.message import Message
+
+        self.calls = 0
+        self.slept = []
+        headers = Message()
+        headers["Retry-After"] = "7"
+
+        def urlopen(url, timeout):
+            self.calls += 1
+            if self.calls <= 4:
+                raise urllib.error.HTTPError(url, 429, "Too Many Requests", headers, None)
+
+            class Response:
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *exc):
+                    return False
+
+                def read(self):
+                    return b"body"
+
+            return Response()
+
+        self.saved = (history.urllib.request.urlopen, history._sleep)
+        history.urllib.request.urlopen = urlopen
+        history._sleep = self.slept.append
+
+    def tearDown(self):
+        history.urllib.request.urlopen, history._sleep = self.saved
+
+    def test_four_429s_then_the_body(self):
+        self.assertEqual(history._get("https://example.invalid/file/ab/abcdef12"), b"body")
+        self.assertEqual(self.slept, [7.0, 7.0, 7.0, 8.0])
