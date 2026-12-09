@@ -1,0 +1,195 @@
+# SPDX-FileCopyrightText: 2026 Brad Barnett
+#
+# SPDX-License-Identifier: MIT
+
+"""tools/history.py: a built index keeps each package's newest final, pre-release and dev release.
+
+The indexes are folders read through file: URLs; nothing is fetched.
+"""
+
+import hashlib
+import importlib.util
+import json
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from io import StringIO
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+spec = importlib.util.spec_from_file_location("history", ROOT / "tools" / "history.py")
+history = importlib.util.module_from_spec(spec)
+sys.modules["history"] = history
+spec.loader.exec_module(history)
+
+
+def short(data):
+    return hashlib.sha256(data).hexdigest()[:8]
+
+
+def write_index(root, packages, latest=None):
+    """Write an index from {name: {version: {channel: {path: bytes}}}}; latest names each package's latest.json."""
+    latest = latest or {}
+    listed = []
+    for name, releases in packages.items():
+        channels = {}
+        for version, files_by_channel in releases.items():
+            for channel, files in files_by_channel.items():
+                hashes = []
+                for path, data in files.items():
+                    digest = short(data)
+                    target = root / "file" / digest[:2] / digest
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(data)
+                    hashes.append([path, digest])
+                folder = root / "package" / channel / name
+                folder.mkdir(parents=True, exist_ok=True)
+                body = json.dumps({"v": 1, "hashes": hashes, "version": version})
+                (folder / f"{version}.json").write_text(body)
+                if version == latest.get(name, version):
+                    (folder / "latest.json").write_text(body)
+                channels.setdefault(channel, []).append(version)
+        listed.append({"name": name, "version": latest.get(name, version), "versions": channels, "path": name})
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "index.json").write_text(json.dumps({"v": 2, "updated": 1, "packages": listed}))
+
+
+def run(index, *sources):
+    with redirect_stdout(StringIO()):
+        history.carry(index, [str(source) for source in sources])
+
+
+class Choosing(unittest.TestCase):
+    def test_kinds(self):
+        self.assertEqual(history.kind("0.9.0"), "final")
+        self.assertEqual(history.kind("0.9.0.post1"), "final")
+        self.assertEqual(history.kind("0.9.1rc1"), "pre")
+        self.assertEqual(history.kind("0.9.1b2"), "pre")
+        self.assertEqual(history.kind("0.9.1.dev8"), "dev")
+        self.assertEqual(history.kind("0.9.1rc1.dev2"), "dev")
+        self.assertIsNone(history.kind("main"))
+
+    def test_the_newest_of_each_kind_and_latest(self):
+        versions = ["0.8.2", "0.9.0", "0.9.1rc1", "0.9.1a1", "0.9.1.dev7", "0.9.1.dev8", "0.9.0.dev3"]
+        self.assertEqual(history.chosen(versions, "0.9.1.dev8"), ["0.9.0", "0.9.1.dev8", "0.9.1rc1"])
+
+    def test_latest_stays_when_it_is_older(self):
+        self.assertEqual(history.chosen(["0.9.0", "0.9.1.dev8", "0.9.1.dev2"], "0.9.1.dev2"), ["0.9.0", "0.9.1.dev2", "0.9.1.dev8"])
+
+    def test_one_release_is_kept_once(self):
+        self.assertEqual(history.chosen(["0.5.3"], "0.5.3"), ["0.5.3"])
+
+
+class Carrying(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        self.live = self.dir / "live"
+        self.new = self.dir / "new"
+
+    def served(self, data):
+        digest = short(data)
+        return (self.new / "file" / digest[:2] / digest).is_file()
+
+    def listed(self, name, channel="py"):
+        packages = json.loads((self.new / "index.json").read_text())["packages"]
+        return next(p for p in packages if p["name"] == name)["versions"][channel]
+
+    def test_a_dev_release_keeps_the_final_before_it(self):
+        write_index(self.live, {"pkg": {"0.9.0": {"py": {"a.py": b"final"}, "6": {"a.mpy": b"final mpy"}}}})
+        write_index(self.new, {"pkg": {"0.9.1.dev0": {"py": {"a.py": b"dev0"}, "6": {"a.mpy": b"dev0 mpy"}}}})
+        run(self.new, self.live)
+        self.assertEqual(self.listed("pkg"), ["0.9.0", "0.9.1.dev0"])
+        self.assertEqual(self.listed("pkg", "6"), ["0.9.0", "0.9.1.dev0"])
+        self.assertTrue(self.served(b"final"))
+        self.assertTrue(self.served(b"final mpy"))
+        kept = json.loads((self.new / "package" / "py" / "pkg" / "0.9.0.json").read_text())
+        self.assertEqual(kept["version"], "0.9.0")
+        latest = json.loads((self.new / "package" / "py" / "pkg" / "latest.json").read_text())
+        self.assertEqual(latest["version"], "0.9.1.dev0", "latest.json stays the built release")
+        entry = json.loads((self.new / "index.json").read_text())["packages"][0]
+        self.assertEqual(entry["version"], "0.9.1.dev0")
+
+    def test_a_newer_release_of_a_kind_replaces_the_older(self):
+        write_index(
+            self.live,
+            {"pkg": {"0.9.0": {"py": {"a.py": b"final"}}, "0.9.1rc1": {"py": {"a.py": b"rc"}}, "0.9.1.dev7": {"py": {"a.py": b"dev7"}}}},
+            latest={"pkg": "0.9.1.dev7"},
+        )
+        write_index(self.new, {"pkg": {"0.9.1.dev8": {"py": {"a.py": b"dev8"}}}})
+        run(self.new, self.live)
+        self.assertEqual(self.listed("pkg"), ["0.9.0", "0.9.1.dev8", "0.9.1rc1"])
+        self.assertFalse((self.new / "package" / "py" / "pkg" / "0.9.1.dev7.json").exists())
+        self.assertFalse(self.served(b"dev7"))
+        self.assertTrue(self.served(b"rc"))
+
+    def test_a_final_release_replaces_the_final_before_it(self):
+        write_index(self.live, {"pkg": {"0.9.0": {"py": {"a.py": b"old"}}, "0.9.1.dev8": {"py": {"a.py": b"dev8"}}}}, latest={"pkg": "0.9.1.dev8"})
+        write_index(self.new, {"pkg": {"0.9.1": {"py": {"a.py": b"new"}}}})
+        run(self.new, self.live)
+        self.assertEqual(self.listed("pkg"), ["0.9.1.dev8", "0.9.1"])
+        self.assertFalse(self.served(b"old"))
+
+    def test_the_built_copy_of_a_version_wins(self):
+        write_index(self.live, {"pkg": {"0.9.1.dev8": {"py": {"a.py": b"before"}}}})
+        write_index(self.new, {"pkg": {"0.9.1.dev8": {"py": {"a.py": b"after"}}}})
+        run(self.new, self.live)
+        self.assertEqual(self.listed("pkg"), ["0.9.1.dev8"])
+        self.assertFalse(self.served(b"before"))
+
+    def test_a_package_the_build_dropped_stays_dropped(self):
+        write_index(self.live, {"gone": {"0.1.0": {"py": {"g.py": b"gone"}}}, "pkg": {"0.9.0": {"py": {"a.py": b"x"}}}})
+        write_index(self.new, {"pkg": {"0.9.1.dev0": {"py": {"a.py": b"y"}}}})
+        run(self.new, self.live)
+        names = [p["name"] for p in json.loads((self.new / "index.json").read_text())["packages"]]
+        self.assertEqual(names, ["pkg"])
+        self.assertFalse(self.served(b"gone"))
+
+    def test_an_earlier_source_wins_and_a_later_one_adds(self):
+        seed = self.dir / "seed"
+        write_index(seed, {"pkg": {"0.9.0": {"py": {"a.py": b"seeded final"}}}})
+        write_index(self.live, {"pkg": {"0.9.0": {"py": {"a.py": b"live final"}}, "0.9.1rc1": {"py": {"a.py": b"rc"}}}}, latest={"pkg": "0.9.1rc1"})
+        write_index(self.new, {"pkg": {"0.9.1.dev8": {"py": {"a.py": b"dev8"}}}})
+        run(self.new, seed, self.live)
+        self.assertEqual(self.listed("pkg"), ["0.9.0", "0.9.1.dev8", "0.9.1rc1"])
+        self.assertTrue(self.served(b"seeded final"))
+        self.assertFalse(self.served(b"live final"))
+        self.assertTrue(self.served(b"rc"))
+
+    def test_the_untested_index_is_carried_from_its_own(self):
+        write_index(self.live, {"pkg": {"0.9.0": {"py": {"a.py": b"x"}}}})
+        write_index(self.live / "untested", {"board": {"0.9.0": {"py": {"b.py": b"untested final"}}}})
+        write_index(self.new, {"pkg": {"0.9.1.dev0": {"py": {"a.py": b"y"}}}})
+        write_index(self.new / "untested", {"board": {"0.9.1.dev0": {"py": {"b.py": b"untested dev"}}}})
+        run(self.new, self.live)
+        packages = json.loads((self.new / "untested" / "index.json").read_text())["packages"]
+        self.assertEqual(packages[0]["versions"]["py"], ["0.9.0", "0.9.1.dev0"])
+        digest = short(b"untested final")
+        self.assertTrue((self.new / "untested" / "file" / digest[:2] / digest).is_file())
+
+    def test_a_source_that_is_not_there_fails(self):
+        write_index(self.new, {"pkg": {"0.9.1.dev0": {"py": {"a.py": b"y"}}}})
+        with self.assertRaises(SystemExit):
+            run(self.new, self.dir / "none")
+
+    def test_a_listed_version_with_no_json_fails(self):
+        write_index(self.live, {"pkg": {"0.9.0": {"py": {"a.py": b"x"}}}})
+        (self.live / "package" / "py" / "pkg" / "0.9.0.json").unlink()
+        write_index(self.new, {"pkg": {"0.9.1.dev0": {"py": {"a.py": b"y"}}}})
+        with self.assertRaises(SystemExit):
+            run(self.new, self.live)
+
+    def test_a_file_that_does_not_match_its_hash_fails(self):
+        write_index(self.live, {"pkg": {"0.9.0": {"py": {"a.py": b"x"}}}})
+        digest = short(b"x")
+        (self.live / "file" / digest[:2] / digest).write_bytes(b"tampered")
+        write_index(self.new, {"pkg": {"0.9.1.dev0": {"py": {"a.py": b"y"}}}})
+        with self.assertRaises(SystemExit):
+            run(self.new, self.live)
+
+
+if __name__ == "__main__":
+    unittest.main()

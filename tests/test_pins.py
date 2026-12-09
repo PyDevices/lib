@@ -300,6 +300,32 @@ class Locking(unittest.TestCase):
                 {"repository": "PyDevices/somewhere-else", "ref": "v0.4.0"},
             )
 
+    def test_a_pin_given_on_the_command_line_wins(self):
+        pins.save({"audioinstruments": {"repository": "PyDevices/audioinstruments", "ref": "v0.5.6.dev1"}})
+        root = self.dir / "root"
+        root.mkdir()
+        (root / "lib-lock.json").write_text(json.dumps({"pinned": {"audioinstruments": {"repository": "PyDevices/audioinstruments", "ref": "v0.5.0"}}}))
+        pins.lock(root, ["audioinstruments=v0.5.5"])
+        self.assertEqual(json.loads((root / "lib-lock.json").read_text())["pinned"]["audioinstruments"]["ref"], "v0.5.5")
+        self.assertEqual(pins.load()["audioinstruments"]["ref"], "v0.5.6.dev1", "pins.json is left as it was")
+
+
+class Overrides(unittest.TestCase):
+    """with_pins() puts --pin profile=ref in place of the pinned refs."""
+
+    def test_an_omnipython_release_clears_the_boards_commit(self):
+        given = dict(PINS, boards={"repository": "PyDevices/omnipython", "ref": BOARDS})
+        got = pins.with_pins(given, ["omnipython=v0.9.0", "pygraphics=v0.3.0"])
+        self.assertEqual(got["omnipython"]["ref"], "v0.9.0")
+        self.assertEqual(got["pygraphics"]["ref"], "v0.3.0")
+        self.assertIsNone(got["boards"]["ref"])
+        self.assertEqual(given["boards"]["ref"], BOARDS, "the pins given are left as they were")
+
+    def test_refuses_an_unknown_profile_or_no_ref(self):
+        for item in ("nothing=v1.0.0", "pygraphics", "pygraphics="):
+            with self.assertRaises(SystemExit):
+                pins.with_pins(PINS, [item])
+
 
 class FolderLayout(unittest.TestCase):
     """A pinned folder package is found under packages/ or at the top."""

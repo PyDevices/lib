@@ -52,15 +52,16 @@ def _get(url: str) -> bytes | None:
 
 
 def _live_hashes(live: str) -> set[str]:
-    """Every file hash named by the latest package list of each channel in the live index."""
+    """Every file hash named by a package list of each channel in the live index: latest and every version it lists."""
     raw = _get(f"{live}/index.json")
     if raw is None:
         print("no live index to read, so nothing to keep")
         return set()
     urls = []
     for package in json.loads(raw)["packages"]:
-        for channel in package["versions"]:
+        for channel, versions in package["versions"].items():
             urls.append(f"{live}/package/{channel}/{package['path']}/latest.json")
+            urls.extend(f"{live}/package/{channel}/{package['path']}/{v}.json" for v in versions if v != package.get("version"))
     with ThreadPoolExecutor(max_workers=16) as pool:
         listed = list(pool.map(_get, urls))
     hashes = set()

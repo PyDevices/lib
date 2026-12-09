@@ -36,7 +36,9 @@ request arrives, before the request waits its turn to build, so a request that
 GitHub later replaces in the queue is still in ``pins.json`` for the build
 that replaces it.
 ``fetch`` checks the pinned sources out, ``lock`` writes the pinned tags into
-the checkout's ``lib-lock.json`` for its builder, ``verify`` checks a built
+the checkout's ``lib-lock.json`` for its builder (both take ``--pin
+profile=ref`` to build other releases than the ones pinned, as the build of
+older releases for ``tools/history.py`` does), ``verify`` checks a built
 index has every package at the version pinned, and ``overlap`` checks that none
 of its names is also one of micropython-lib's.
 
@@ -174,9 +176,26 @@ def _fetch(repository: str, ref: str, destination: Path) -> None:
     _git("-c", "advice.detachedHead=false", "checkout", "-q", "FETCH_HEAD", cwd=destination)
 
 
-def fetch(out: Path, root_ref: str | None) -> None:
+def with_pins(pins: dict, overrides: list[str]) -> dict:
+    """pins with each ``profile=ref`` in overrides in place of the pinned ref.
+
+    A release of omnipython given this way clears the boards commit, which
+    sits over the pinned release only.
+    """
+    pins = json.loads(json.dumps(pins))
+    for item in overrides:
+        profile, _, ref = item.partition("=")
+        if profile not in pins or not ref:
+            raise SystemExit(f"--pin takes profile=ref with a profile in pins.json ({', '.join(pins)}), not {item!r}")
+        pins[profile]["ref"] = ref
+        if profile == "omnipython" and BOARDS_PROFILE in pins:
+            pins[BOARDS_PROFILE]["ref"] = None
+    return pins
+
+
+def fetch(out: Path, root_ref: str | None, overrides: list[str] = ()) -> None:
     """Check out the library repository, then lay pinned folders over it."""
-    pins = load()
+    pins = with_pins(load(), overrides)
     root = pins["omnipython"]
     ref = root_ref or root["ref"]
     if not ref:
@@ -220,9 +239,9 @@ def _package_folder(checkout: Path, name: str) -> Path:
     return nested if nested.is_dir() or (checkout / "packages").is_dir() else checkout / name
 
 
-def lock(root: Path) -> None:
+def lock(root: Path, overrides: list[str] = ()) -> None:
     """Write the pinned tags into root/lib-lock.json."""
-    pins = load()
+    pins = with_pins(load(), overrides)
     path = root / "lib-lock.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     for name, entry in data["pinned"].items():
@@ -323,8 +342,10 @@ def main() -> None:
     f = commands.add_parser("fetch", help="check out the pinned sources")
     f.add_argument("--out", required=True, type=Path)
     f.add_argument("--root-ref", help="build the library repository at this ref instead of the pinned release (a test build)")
+    f.add_argument("--pin", action="append", default=[], help="profile=ref, in place of the pinned ref")
     k = commands.add_parser("lock", help="write the pinned tags into a checkout's lib-lock.json")
     k.add_argument("root", type=Path)
+    k.add_argument("--pin", action="append", default=[], help="profile=ref, in place of the pinned ref")
     v = commands.add_parser("verify", help="check a built index against pins.json")
     v.add_argument("index", type=Path)
     o = commands.add_parser("overlap", help="check a built index's names against micropython-lib's")
@@ -336,9 +357,9 @@ def main() -> None:
     elif args.command == "record":
         record(args.profile, args.repository, args.ref)
     elif args.command == "fetch":
-        fetch(args.out, args.root_ref)
+        fetch(args.out, args.root_ref, args.pin)
     elif args.command == "lock":
-        lock(args.root)
+        lock(args.root, args.pin)
     elif args.command == "overlap":
         overlap(args.index, args.upstream)
     else:
