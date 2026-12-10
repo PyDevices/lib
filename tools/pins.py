@@ -16,7 +16,7 @@
   ``omnipython`` checkout.
 * ``pygraphics``, ``audioinstruments``, ``audioeffects`` and ``applibs`` are
   releases of repositories of their own. ``applibs`` comes from the apps
-  repository: one package holding appkit, controlkit and every other library
+  repository: one package holding applibs.app, applibs.ui and every other library
   in its ``lib/``.
 * ``boards`` is a commit, not a release: a merge to the library repository's
   main branch that touched ``board_configs/`` or ``drivers/``. When pinned,
