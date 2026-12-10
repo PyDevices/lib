@@ -5,7 +5,7 @@
   },
   "boards": {
     "repository": "PyDevices/omnipython",
-    "ref": null
+    "ref": "dbfed7bc4d16edd1d416d092720230df2952005b"
   },
   "palettes": {
     "repository": "PyDevices/omnipython",
