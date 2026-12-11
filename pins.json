@@ -39,7 +39,7 @@
   },
   "applibs": {
     "repository": "PyDevices/apps",
-    "ref": "v0.2.1rc5"
+    "ref": "v0.2.1rc6"
   },
   "adafruit": {
     "repository": "adafruit/Adafruit_CircuitPython_Bundle",
