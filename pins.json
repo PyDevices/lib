@@ -13,7 +13,7 @@
   },
   "pdwidgets": {
     "repository": "PyDevices/omnipython",
-    "ref": "pdwidgets-v0.0.26"
+    "ref": "pdwidgets-v0.0.27rc1"
   },
   "pygraphics": {
     "repository": "PyDevices/pygraphics",
