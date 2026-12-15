@@ -170,6 +170,21 @@ class Verifying(unittest.TestCase):
             pins.verify(self.index)
         self.assertIn("pngio 0.1.0", out.getvalue())
 
+    def test_a_pin_the_root_does_not_name_yet_is_skipped(self):
+        self.bundle("20261110")
+        pins.save({**pins.load(), "audiocomponent": {"repository": "PyDevices/audiodsp", "ref": "v0.6.21rc4"}})
+        root = self.dir / "src"
+        root.mkdir()
+        lock = {"pinned": {"pygraphics": {"repository": "PyDevices/pygraphics", "ref": "v0.1.0"}}}
+        (root / "lib-lock.json").write_text(json.dumps(lock))
+        with redirect_stdout(StringIO()) as out:
+            pins.verify(self.index, root)
+        self.assertIn("audiocomponent: not in this root's lib-lock.json yet", out.getvalue())
+        lock["pinned"]["audiocomponent"] = {"repository": "PyDevices/audiodsp", "ref": "v0.6.21rc4"}
+        (root / "lib-lock.json").write_text(json.dumps(lock))
+        with redirect_stdout(StringIO()), self.assertRaisesRegex(SystemExit, "audiocomponent: not in the index"):
+            pins.verify(self.index, root)
+
     def test_no_copy_fails(self):
         with redirect_stdout(StringIO()), self.assertRaisesRegex(SystemExit, "no adafruit/index.json"):
             pins.verify(self.index)

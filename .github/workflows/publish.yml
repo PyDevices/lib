@@ -49,7 +49,7 @@ on:
   workflow_dispatch:
     inputs:
       profile:
-        description: Profile to record (omnipython, boards, palettes, pdwidgets, pygraphics, pngio, audioinstruments, audioeffects, audiovorbis, applibs, adafruit). Empty rebuilds from the pins as they are.
+        description: Profile to record (omnipython, boards, palettes, pdwidgets, pygraphics, pngio, audioinstruments, audioeffects, audiocomponent, audiovorbis, applibs, adafruit). Empty rebuilds from the pins as they are.
         default: ""
         type: string
       repository:
@@ -179,7 +179,7 @@ jobs:
         run: python tools/adafruit.py build --tag "${{ steps.adafruit.outputs.tag }}" --cache adafruit-cache --out build/index/adafruit
 
       - name: Check the index against the pins
-        run: python tools/pins.py verify build/index
+        run: python tools/pins.py verify build/index --root src
 
       - name: Check no package name is also micropython-lib's
         run: python tools/pins.py overlap build/index
