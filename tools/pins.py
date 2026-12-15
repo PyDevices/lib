@@ -18,8 +18,9 @@
   releases of repositories of their own. ``applibs`` comes from the apps
   repository: one package holding applibs.app, applibs.ui and every other library
   in its ``lib/``.
-* ``audiovorbis`` is a release of the audiodsp repository: its Ogg Vorbis
-  decoder as a native module, one build per architecture.
+* ``audiocomponent`` and ``audiovorbis`` come from audiodsp. The first
+  supplies the controls effects and instruments share. The second is the
+  native Ogg Vorbis decoder, one build per architecture.
 * ``boards`` is a commit, not a release: a merge to the library repository's
   main branch that touched ``board_configs/`` or ``drivers/``. When pinned,
   that commit's two folders replace the ones in the ``omnipython`` checkout, so
