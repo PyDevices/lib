@@ -261,12 +261,23 @@ def lock(root: Path, overrides: list[str] = ()) -> None:
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
-def verify(index: Path) -> None:
-    """Every pinned package is in the built index at the pinned version."""
+def verify(index: Path, root: Path | None = None) -> None:
+    """Every pinned package is in the built index at the pinned version.
+
+    With ``root``, a package that root's lib-lock.json doesn't name yet is
+    skipped: a pin can land before the release whose lock first names it.
+    """
     pins = load()
+    named = None
+    if root is not None:
+        named = json.loads((root / "lib-lock.json").read_text(encoding="utf-8"))["pinned"]
     published = index / "package" / "py"
     bad = []
     for name, pin in pins.items():
+        special = name in (BOARDS_PROFILE, ADAFRUIT_PROFILE, "omnipython") or name in FOLDER_PROFILES
+        if named is not None and not special and name not in named:
+            print(f"  {name}: not in this root's lib-lock.json yet")
+            continue
         if name == BOARDS_PROFILE:
             # A commit, not a version: its boards and drivers carry the
             # numbers of the release under them.
@@ -351,6 +362,7 @@ def main() -> None:
     k.add_argument("--pin", action="append", default=[], help="profile=ref, in place of the pinned ref")
     v = commands.add_parser("verify", help="check a built index against pins.json")
     v.add_argument("index", type=Path)
+    v.add_argument("--root", type=Path, help="the library checkout the index was built from; pins its lib-lock.json doesn't name are skipped")
     o = commands.add_parser("overlap", help="check a built index's names against micropython-lib's")
     o.add_argument("index", type=Path)
     o.add_argument("--upstream", default=UPSTREAM_INDEX)
@@ -366,7 +378,7 @@ def main() -> None:
     elif args.command == "overlap":
         overlap(args.index, args.upstream)
     else:
-        verify(args.index)
+        verify(args.index, args.root)
 
 
 if __name__ == "__main__":
