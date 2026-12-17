@@ -38,9 +38,9 @@ name: Publish the index
 #
 # Each package keeps its newest final, pre-release and dev release beside the
 # pinned one, carried over from the live index (tools/history.py), so omip
-# still offers a final release after a dev release is published. The `older`
-# input builds other releases too and adds them, which is how an index that
-# lost one gets it back.
+# still offers a final release after a dev release is published.
+# Applibs and its members keep all finals and releases newer than the latest final.
+# The `older` input builds missing releases so the index can carry them.
 
 on:
   repository_dispatch:
@@ -65,7 +65,7 @@ on:
         default: ""
         type: string
       older:
-        description: Older releases to add beside the pinned ones, as profile=ref pairs separated by spaces (omnipython=v0.9.0 pygraphics=v0.3.0). Records nothing.
+        description: Older releases to add beside the pinned ones, as space-separated profile=ref pairs. Give one ref per profile (for example, applibs=v0.2.1rc11). Records nothing.
         default: ""
         type: string
 
