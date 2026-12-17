@@ -18,6 +18,13 @@ The pinned release is what `latest.json` holds, so `mip`, `mpremote` and `omip.i
 
 The build doesn't make those older releases again. [`tools/history.py`](../../tools/history.py) copies them, and the files they name, from the index it's about to replace, and a newer release of the same kind takes the older one's place. If the live index can't be read, the build stops rather than drop them. A run started by hand can add releases the live index no longer has: its `older` input names them as `profile=ref` pairs (`omnipython=v0.9.0 pygraphics=v0.3.0`), and the build makes them alongside the pinned ones.
 
+Released app manifests can pin an exact version of `applibs`. The index keeps
+every final of that bundle and its members, plus the pre-releases and dev
+releases newer than the newest final. Each kept version stays in the channels
+that served it, even if a member later leaves the bundle. An app tagged before
+its series went final may need that series' final app tag to install. Individual
+app packages follow the usual release history.
+
 ## A channel for each kind of board
 
 Each package is on the index three ways: as `.py` source (`package/py/`), as

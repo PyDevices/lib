@@ -29,7 +29,7 @@ def short(data):
     return hashlib.sha256(data).hexdigest()[:8]
 
 
-def write_index(root, packages, latest=None):
+def write_index(root, packages, latest=None, deps=None):
     """Write an index from {name: {version: {channel: {path: bytes}}}}; latest names each package's latest.json."""
     latest = latest or {}
     listed = []
@@ -46,7 +46,7 @@ def write_index(root, packages, latest=None):
                     hashes.append([path, digest])
                 folder = root / "package" / channel / name
                 folder.mkdir(parents=True, exist_ok=True)
-                body = json.dumps({"v": 1, "hashes": hashes, "version": version})
+                body = json.dumps({"v": 1, "hashes": hashes, "version": version, "deps": (deps or {}).get(name, [])})
                 (folder / f"{version}.json").write_text(body)
                 if version == latest.get(name, version):
                     (folder / "latest.json").write_text(body)
@@ -132,6 +132,87 @@ class Carrying(unittest.TestCase):
         run(self.new, self.live)
         self.assertEqual(self.listed("pkg"), ["0.9.1.dev8", "0.9.1"])
         self.assertFalse(self.served(b"old"))
+
+    def test_exact_applibs_releases_survive_a_backfill_and_the_next_carry(self):
+        older = self.dir / "older"
+        old_version, new_version = "0.2.1rc11", "0.2.1rc12"
+        write_index(
+            older,
+            {
+                "applibs": {old_version: {"py": {}, "6": {}}},
+                "chatclient": {old_version: {"py": {"chat.py": b"old chat"}, "6": {"chat.mpy": b"old mpy"}}},
+                "retired": {old_version: {"py": {"retired.py": b"retired app library"}}},
+                "other": {old_version: {"py": {"other.py": b"old other"}}},
+            },
+            deps={"applibs": [["chatclient", old_version], ["retired", "latest"]]},
+        )
+        current = {
+            "applibs": {new_version: {"py": {}}},
+            "chatclient": {new_version: {"py": {"chat.py": b"new chat"}}},
+            "other": {new_version: {"py": {"other.py": b"new other"}}},
+        }
+        deps = {"applibs": [["chatclient", new_version]]}
+        write_index(self.live, current, deps=deps)
+        run(self.live, older)
+        write_index(self.new, current, deps=deps)
+        run(self.new, self.live)
+
+        self.assertEqual(self.listed("applibs"), [old_version, new_version])
+        self.assertEqual(self.listed("chatclient"), [old_version, new_version])
+        self.assertEqual(self.listed("applibs", "6"), [old_version])
+        self.assertEqual(self.listed("chatclient", "6"), [old_version])
+        self.assertEqual(self.listed("other"), [new_version])
+        self.assertTrue(self.served(b"old chat"))
+        self.assertTrue(self.served(b"old mpy"))
+        self.assertTrue(self.served(b"retired app library"))
+        self.assertFalse(self.served(b"old other"))
+        retired = self.new / "package" / "py" / "retired"
+        self.assertTrue((retired / f"{old_version}.json").is_file())
+        self.assertFalse((retired / "latest.json").exists())
+        latest = self.new / "package" / "py" / "applibs" / "latest.json"
+        self.assertEqual(json.loads(latest.read_text())["version"], new_version)
+
+    def test_an_applibs_final_expires_only_previous_apps_prereleases(self):
+        earliest = "0.1.0"
+        old_dev, old_rc, final = "0.2.0.dev1", "0.2.0rc1", "0.2.0"
+        current_dev, current_rc = "0.2.1.dev1", "0.2.1rc11"
+        prior = (earliest, old_dev, old_rc)
+        write_index(
+            self.live,
+            {
+                "applibs": {version: {"py": {}} for version in prior},
+                "chatclient": {version: {"py": {"chat.py": version.encode()}} for version in prior},
+                "other": {version: {"py": {}} for version in prior},
+            },
+            deps={"applibs": [["chatclient", "latest"]]},
+        )
+        run(self.live)
+
+        closing = self.dir / "closing"
+        write_index(
+            closing,
+            {
+                "applibs": {final: {"py": {}}},
+                "chatclient": {final: {"py": {}}},
+                "other": {final: {"py": {}}},
+            },
+            deps={"applibs": [["chatclient", final]]},
+        )
+        run(closing, self.live)
+        self.assertFalse((closing / "package" / "py" / "applibs" / f"{old_rc}.json").exists())
+        self.assertFalse((closing / "package" / "py" / "chatclient" / f"{old_dev}.json").exists())
+
+        seed = self.dir / "seed"
+        write_index(seed, {"applibs": {current_dev: {"py": {}}}})
+        write_index(self.new, {"applibs": {current_rc: {"py": {}}}, "other": {final: {"py": {}}}})
+        run(self.new, seed, closing)
+        self.assertEqual(self.listed("applibs"), [earliest, final, current_dev, current_rc])
+        self.assertEqual(self.listed("other"), [old_dev, old_rc, final])
+        member = self.new / "package" / "py" / "chatclient"
+        self.assertTrue((member / f"{earliest}.json").is_file())
+        self.assertTrue((member / f"{final}.json").is_file())
+        self.assertFalse((member / f"{old_rc}.json").exists())
+        self.assertFalse(self.served(old_rc.encode()))
 
     def test_the_built_copy_of_a_version_wins(self):
         write_index(self.live, {"pkg": {"0.9.1.dev8": {"py": {"a.py": b"before"}}}})

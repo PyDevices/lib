@@ -3,7 +3,7 @@
 #
 # SPDX-License-Identifier: MIT
 
-"""Keep each package's newest final, pre-release and dev release on the index.
+"""Keep older package releases on the index.
 
 The build makes each package at one version, the release ``pins.json`` names,
 and that is what ``latest.json`` holds: what ``mip``, ``mpremote`` and ``omip``'s
@@ -19,6 +19,10 @@ Each kept version's ``package/<channel>/<name>/<version>.json`` is copied in
 with the files it names, and ``index.json`` lists it under ``versions``. So
 ``omip.outdated()`` and ``omip.update()`` still find a final release after a dev
 release is published, and a newer release of a kind replaces the one before.
+
+Tagged apps pin applibs exactly. The bundle and its members keep every final
+and the pre-releases and dev releases newer than the newest final.
+``applibs-history.json`` remembers kept versions of members that leave the bundle.
 
 A version the build made always wins over a copy of the same version from
 elsewhere. The untested index under ``untested/`` is carried the same way, from
@@ -40,11 +44,13 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 LIVE_INDEX = "https://lib.omnipython.org"
 UNTESTED_DIR = "untested"
+APPLIBS_HISTORY = "applibs-history.json"
 
 # Where a pre-release sorts among the releases of one version, as omip sorts them.
 _PRE = (("rc", 3), ("a", 1), ("b", 2))
@@ -102,7 +108,11 @@ def chosen(versions, latest: str) -> list[str]:
         if this and (this not in best or version_key(version) > version_key(best[this])):
             best[this] = version
     keep = set(best.values()) | {latest}
-    return sorted(keep, key=lambda v: (version_key(v) is not None, version_key(v) or ()))
+    return _sorted_versions(keep)
+
+
+def _sorted_versions(versions) -> list[str]:
+    return sorted(versions, key=lambda v: (version_key(v) is not None, version_key(v) or (), v))
 
 
 def _base(source: str) -> str:
@@ -167,15 +177,88 @@ def _read_packages(base: str) -> dict[str, dict]:
     return {package["name"]: package for package in json.loads(raw)["packages"]}
 
 
+def _applibs_versions(base: str, packages: dict[str, dict]) -> Iterator[tuple[str, str, str]]:
+    """Yield (folder, channel, version) for the bundle and each exact member."""
+    raw = _get(f"{base}/{APPLIBS_HISTORY}")
+    archived = json.loads(raw) if raw is not None else {}
+    for folder, channels in archived.items():
+        for channel, versions in channels.items():
+            for version in versions:
+                yield folder, channel, version
+
+    bundle = packages.get("applibs")
+    if bundle is None:
+        return
+    folder = bundle.get("path", "applibs")
+    for channel, versions in bundle["versions"].items():
+        for version in versions:
+            if version in archived.get(folder, {}).get(channel, ()):
+                continue
+            url = f"{base}/package/{channel}/{folder}/{version}.json"
+            raw = _get(url)
+            if raw is None:
+                raise SystemExit(f"{url} isn't there, though its index.json lists that version")
+            yield folder, channel, version
+            for name, wanted in json.loads(raw).get("deps", ()):
+                # Older bundles named their members with "latest".
+                member_version = version if wanted == "latest" else wanted
+                member = packages.get(name)
+                if member is not None and member_version in member["versions"].get(channel, ()):
+                    yield member.get("path", name), channel, member_version
+
+
+def _expired_applibs(archive: dict[str, dict[str, dict[str, str]]]) -> set[str]:
+    """App release versions that belong to a series with a final."""
+    newest_final = max(
+        (
+            version_key(version)
+            for versions in archive.get("applibs", {}).values()
+            for version in versions
+            if kind(version) == "final"
+        ),
+        default=None,
+    )
+    if newest_final is None:
+        return set()
+    return {
+        version
+        for channels in archive.values()
+        for versions in channels.values()
+        for version in versions
+        if kind(version) in ("pre", "dev") and version_key(version) <= newest_final
+    }
+
+
 def carry_one(index: Path, sources: list[str]) -> int:
     """Carry the kept versions from sources (URLs) into one index folder. Returns how many it copied."""
     path = index / "index.json"
     built = json.loads(path.read_text(encoding="utf-8"))
     listed = [(base, _read_packages(base)) for base in sources]
-    wanted: list[tuple[str, Path]] = []
+    built_packages = {entry["name"]: entry for entry in built["packages"]}
+    built_base = index.resolve().as_uri()
+    archive: dict[str, dict[str, dict[str, str]]] = {}
+    wanted: dict[Path, str] = {}
+    for base, packages in [(built_base, built_packages), *listed]:
+        for folder, channel, version in _applibs_versions(base, packages):
+            archive.setdefault(folder, {}).setdefault(channel, {}).setdefault(version, base)
+
+    expired = _expired_applibs(archive)
+    releases: dict[str, dict[str, list[str]]] = {}
+    for folder, channels in archive.items():
+        for channel, versions in channels.items():
+            kept = _sorted_versions(versions.keys() - expired)
+            if kept:
+                releases.setdefault(folder, {})[channel] = kept
+            for version in kept:
+                base = versions[version]
+                if base != built_base:
+                    relative = f"package/{channel}/{folder}/{version}.json"
+                    wanted[index / relative] = f"{base}/{relative}"
+
     for entry in built["packages"]:
         name = entry["name"]
         folder = entry.get("path", name)
+        kept_applibs = releases.get(folder, {})
         for channel, have in entry["versions"].items():
             offered: dict[str, str | None] = {version: None for version in have}
             for base, packages in listed:
@@ -183,21 +266,31 @@ def carry_one(index: Path, sources: list[str]) -> int:
                 if other is not None:
                     for version in other.get("versions", {}).get(channel, ()):
                         offered.setdefault(version, base)
-            keep = chosen(offered, entry["version"])
+            archived = archive.get(folder, {}).get(channel, {})
+            # An expired app version cannot come back through ordinary history.
+            eligible = [version for version in offered if version not in archived or version not in expired]
+            keep = chosen(eligible, entry["version"])
+            if channel in kept_applibs:
+                keep = _sorted_versions(set(keep).union(kept_applibs[channel]))
             for version in keep:
-                base = offered[version]
+                relative = f"package/{channel}/{folder}/{version}.json"
+                if version in have:
+                    wanted.pop(index / relative, None)
+                    continue
+                base = offered.get(version)
                 if base is not None:
-                    relative = f"package/{channel}/{folder}/{version}.json"
-                    wanted.append((f"{base}/{relative}", index / relative))
+                    wanted[index / relative] = f"{base}/{relative}"
             entry["versions"][channel] = keep
+        for channel, kept in kept_applibs.items():
+            entry["versions"].setdefault(channel, kept)
 
     def fetch_json(item: tuple[str, Path]) -> tuple[str, Path, bytes | None]:
-        url, target = item
+        target, url = item
         return url, target, _get(url)
 
     files: dict[str, str] = {}
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
-        for url, target, raw in pool.map(fetch_json, wanted):
+        for url, target, raw in pool.map(fetch_json, wanted.items()):
             if raw is None:
                 raise SystemExit(f"{url} isn't there, though its index.json lists that version")
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -221,6 +314,8 @@ def carry_one(index: Path, sources: list[str]) -> int:
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
         json.dump(built, handle, indent=2)
         handle.write("\n")
+    if releases:
+        (index / APPLIBS_HISTORY).write_text(json.dumps(releases, sort_keys=True) + "\n", encoding="utf-8")
     print(f"{index}: {len(wanted)} older releases kept, with {len(files)} files only they use")
     return len(wanted)
 
