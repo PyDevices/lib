@@ -27,6 +27,10 @@
     "repository": "PyDevices/omnipython-builds",
     "ref": "gifio-v0.1.0"
   },
+  "ttfio": {
+    "repository": "PyDevices/omnipython-builds",
+    "ref": "ttfio-v0.1.0"
+  },
   "audioinstruments": {
     "repository": "PyDevices/audioinstruments",
     "ref": "v0.5.6rc8",
