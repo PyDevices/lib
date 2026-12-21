@@ -33,6 +33,7 @@ PINS = {
     "pdwidgets": {"repository": "PyDevices/omnipython", "ref": None},
     "pygraphics": {"repository": "PyDevices/pygraphics", "ref": "v0.1.0"},
     "pngio": {"repository": "PyDevices/omnipython-builds", "ref": "pngio-v0.1.0"},
+    "gifio": {"repository": "PyDevices/omnipython-builds", "ref": "gifio-v0.1.0"},
     "adafruit": {"repository": "adafruit/Adafruit_CircuitPython_Bundle", "ref": "20261101"},
 }
 
@@ -116,6 +117,16 @@ class Applying(Checkout):
         for args in (("pngio", "PyDevices/omnipython-builds", "v0.1.1"),
                      ("pngio", "PyDevices/omnipython-builds", "ttfio-v0.1.1"),
                      ("pygraphics", "PyDevices/pygraphics", "pngio-v0.1.1")):
+            with self.assertRaises(SystemExit, msg=args):
+                pins.apply(*args)
+
+    def test_gifio_takes_its_own_prefixed_tag(self):
+        self.use(self.clone("a"))
+        pins.apply("gifio", "PyDevices/omnipython-builds", "gifio-v0.1.1.dev0")
+        self.assertEqual(pins.load()["gifio"]["ref"], "gifio-v0.1.1.dev0")
+        for args in (("gifio", "PyDevices/omnipython-builds", "v0.1.1"),
+                     ("gifio", "PyDevices/omnipython-builds", "pngio-v0.1.1"),
+                     ("pygraphics", "PyDevices/pygraphics", "gifio-v0.1.1")):
             with self.assertRaises(SystemExit, msg=args):
                 pins.apply(*args)
 
