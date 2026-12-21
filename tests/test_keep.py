@@ -104,6 +104,21 @@ class KeepTest(unittest.TestCase):
         self.assertTrue(self.served(self.new, b"final"))
         self.assertTrue(self.served(self.new, b"dev"))
 
+    def test_native_v2_files_survive_a_republish(self):
+        write_index(self.live, {"pkg": {"py": {"a.py": b"python"}}})
+        write_index(self.new, {"pkg": {"py": {"a.py": b"new"}}})
+        data = b"verified native fixture"
+        digest = keep.file_hash(data)
+        target = self.live / "file" / digest[:2] / digest
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        manifest = self.live / "package" / "py" / "pkg" / "latest.json"
+        body = json.loads(manifest.read_text())
+        body["native_v2"] = {"6.3": {"armv7m": {"A": [["a.mpy", digest]]}}}
+        manifest.write_text(json.dumps(body))
+        run(self.new, self.live.as_uri(), 1000)
+        self.assertTrue(self.served(self.new, data))
+
     def test_first_publish_with_no_live_index(self):
         write_index(self.new, {"pkg": {"py": {"a.py": b"x"}}})
         run(self.new, (Path(self.tmp.name) / "none").as_uri(), 1000)
