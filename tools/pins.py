@@ -68,10 +68,10 @@ UPSTREAM_INDEX = "https://micropython.org/pi/v2"
 #: Profiles whose tag names a folder of the library repository.
 FOLDER_PROFILES = ("palettes", "pdwidgets")
 
-#: Profiles tagged ``<profile>-vX.Y.Z``: the folder profiles, and pngio, one of
-#: several packages omnipython-builds releases, whose index entry is its native
-#: module from that release.
-PREFIXED_PROFILES = FOLDER_PROFILES + ("pngio",)
+#: Profiles tagged ``<profile>-vX.Y.Z``: the folder profiles, and pngio and
+#: gifio, two of several packages omnipython-builds releases, whose index
+#: entries are their native modules from those releases.
+PREFIXED_PROFILES = FOLDER_PROFILES + ("pngio", "gifio")
 
 #: The profile whose ref is a commit of the library repository, and the
 #: folders that commit supplies over the pinned release.
