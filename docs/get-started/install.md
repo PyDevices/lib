@@ -11,7 +11,7 @@ import omip
 omip.install("omnipython")
 ```
 
-If the board is offline, `omip` joins the network in `secrets.py` or `settings.toml`, and with neither it asks you, saving what you type only if you say so. It looks for the package here and then on micropython-lib, and brings what the package needs from both. It takes the arguments of `mip.install`, so `omip.install("omnipython", mpy=False)` gets `.py` source instead of `.mpy` files for your board's bytecode version, or on CircuitPython 10 and 11 for its major version.
+If the board is offline, `omip` joins the network in `settings.toml` (`CIRCUITPY_WIFI_SSID` and `CIRCUITPY_WIFI_PASSWORD`), and with neither it asks you, saving what you type only if you say so. It looks for the package here and then on micropython-lib, and brings what the package needs from both. It takes the arguments of `mip.install`, so `omip.install("omnipython", mpy=False)` gets `.py` source instead of `.mpy` files for your board's bytecode version, or on CircuitPython 10 and 11 for its major version.
 
 If it can't finish, `omip` raises `OSError`. A program with no one at the REPL passes `prompt=False`, so it never waits for an answer.
 
