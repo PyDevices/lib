@@ -167,6 +167,10 @@ def _hashes(body: dict) -> set[str]:
     for builds in body.get("native", {}).values():
         for files in builds.values():
             found.update(short for _path, short in files)
+    for builds in body.get("native_v2", {}).values():
+        for representations in builds.values():
+            for files in representations.values():
+                found.update(short for _path, short in files)
     return found
 
 
@@ -236,6 +240,9 @@ def carry_one(index: Path, sources: list[str]) -> int:
     listed = [(base, _read_packages(base)) for base in sources]
     built_packages = {entry["name"]: entry for entry in built["packages"]}
     built_base = index.resolve().as_uri()
+    built_manifests = list((index / "package").rglob("*.json"))
+    # A pre-transition publisher can still run from the old index pins.
+    retire_legacy = any("native_v2" in json.loads(manifest.read_text(encoding="utf-8")) for manifest in built_manifests)
     archive: dict[str, dict[str, dict[str, str]]] = {}
     wanted: dict[Path, str] = {}
     for base, packages in [(built_base, built_packages), *listed]:
@@ -294,9 +301,13 @@ def carry_one(index: Path, sources: list[str]) -> int:
             if raw is None:
                 raise SystemExit(f"{url} isn't there, though its index.json lists that version")
             target.parent.mkdir(parents=True, exist_ok=True)
+            body = json.loads(raw)
+            if retire_legacy and body.get("native"):
+                body["native"] = {}
+                raw = (json.dumps(body) + "\n").encode()
             target.write_bytes(raw)
             base = url.split("/package/", 1)[0]
-            for short in _hashes(json.loads(raw)):
+            for short in _hashes(body):
                 if not (index / "file" / short[:2] / short).is_file():
                     files.setdefault(short, base)
 
@@ -311,6 +322,13 @@ def carry_one(index: Path, sources: list[str]) -> int:
             target = index / "file" / short[:2] / short
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
+    # Built and retained manifests can also be served by their direct URLs.
+    if retire_legacy:
+        for manifest in built_manifests:
+            body = json.loads(manifest.read_text(encoding="utf-8"))
+            if body.get("native"):
+                body["native"] = {}
+                manifest.write_text(json.dumps(body) + "\n", encoding="utf-8")
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
         json.dump(built, handle, indent=2)
         handle.write("\n")

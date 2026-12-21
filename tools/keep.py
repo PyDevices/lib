@@ -69,7 +69,12 @@ def _live_hashes(live: str) -> set[str]:
         if raw is None:
             print(f"::warning::can't read {url}")
             continue
-        hashes.update(h for _, h in json.loads(raw).get("hashes", []))
+        body = json.loads(raw)
+        hashes.update(h for _, h in body.get("hashes", []))
+        for builds in body.get("native_v2", {}).values():
+            for representations in builds.values():
+                for files in representations.values():
+                    hashes.update(h for _, h in files)
     return hashes
 
 

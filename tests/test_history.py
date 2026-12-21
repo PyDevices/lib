@@ -98,6 +98,60 @@ class Carrying(unittest.TestCase):
         packages = json.loads((self.new / "index.json").read_text())["packages"]
         return next(p for p in packages if p["name"] == name)["versions"][channel]
 
+    def test_legacy_native_is_withheld_and_v2_files_are_carried(self):
+        write_index(self.live, {"pkg": {"0.9.0": {"py": {"a.py": b"python"}, "6": {"a.mpy": b"bytecode"}}}})
+        write_index(self.new, {"pkg": {"0.9.1.dev1": {"py": {"a.py": b"new"}, "6": {"a.mpy": b"new bytecode"}}}})
+        verified = b"verified native fixture"
+        digest = short(verified)
+        target = self.live / "file" / digest[:2] / digest
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(verified)
+        v2 = {"6.3": {"armv7m": {"A": [["a.mpy", digest]]}}}
+        for channel in ("py", "6"):
+            source = self.live / "package" / channel / "pkg" / "0.9.0.json"
+            body = json.loads(source.read_text())
+            body.update({"native": {"6.3": {"armv7m": [["a.mpy", "deadbeef"]]}}, "native_v2": v2,
+                         "urls": [["extra.py", "https://example.invalid/extra.py"]], "tags": ["fixture"]})
+            source.write_text(json.dumps(body))
+        retained = self.new / "package" / "py" / "pkg" / "retained.json"
+        retained.write_text(json.dumps({"native": {"6.3": {"armv7m": [["a.mpy", "deadbeef"]]}}, "deps": [["other", "1"]]}))
+        current = self.new / "package" / "6" / "pkg" / "latest.json"
+        body = json.loads(current.read_text())
+        body["native_v2"] = {}
+        current.write_text(json.dumps(body))
+        untouched = self.new / "package" / "py" / "pkg" / "latest.json"
+        before = untouched.read_bytes()
+        run(self.new, self.live)
+        for channel in ("py", "6"):
+            body = json.loads((self.new / "package" / channel / "pkg" / "0.9.0.json").read_text())
+            self.assertEqual(body["native"], {})
+            self.assertEqual(body["native_v2"], v2)
+            self.assertEqual(body["tags"], ["fixture"])
+            self.assertEqual(body["urls"], [["extra.py", "https://example.invalid/extra.py"]])
+        self.assertEqual(json.loads(retained.read_text())["native"], {})
+        self.assertEqual(json.loads(retained.read_text())["deps"], [["other", "1"]])
+        self.assertEqual(untouched.read_bytes(), before)
+        self.assertTrue(self.served(verified))
+        self.assertTrue(self.served(b"python"))
+        self.assertTrue(self.served(b"bytecode"))
+
+    def test_old_builder_still_carries_legacy_native(self):
+        write_index(self.live, {"pkg": {"0.9.0": {"6": {"a.mpy": b"bytecode"}}}})
+        write_index(self.new, {"pkg": {"0.9.1.dev1": {"6": {"a.mpy": b"new bytecode"}}}})
+        legacy = b"legacy native fixture"
+        digest = short(legacy)
+        target = self.live / "file" / digest[:2] / digest
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(legacy)
+        source = self.live / "package" / "6" / "pkg" / "0.9.0.json"
+        body = json.loads(source.read_text())
+        body["native"] = {"6.3": {"armv7m": [["a.mpy", digest]]}}
+        source.write_text(json.dumps(body))
+        run(self.new, self.live)
+        retained = self.new / "package" / "6" / "pkg" / "0.9.0.json"
+        self.assertEqual(json.loads(retained.read_text())["native"], body["native"])
+        self.assertTrue(self.served(legacy))
+
     def test_a_dev_release_keeps_the_final_before_it(self):
         write_index(self.live, {"pkg": {"0.9.0": {"py": {"a.py": b"final"}, "6": {"a.mpy": b"final mpy"}}}})
         write_index(self.new, {"pkg": {"0.9.1.dev0": {"py": {"a.py": b"dev0"}, "6": {"a.mpy": b"dev0 mpy"}}}})
