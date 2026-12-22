@@ -29,7 +29,7 @@
   },
   "ttfio": {
     "repository": "PyDevices/omnipython-builds",
-    "ref": "ttfio-v0.1.0"
+    "ref": "ttfio-v0.1.1"
   },
   "audioinstruments": {
     "repository": "PyDevices/audioinstruments",
