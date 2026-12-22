@@ -52,7 +52,7 @@ on:
   workflow_dispatch:
     inputs:
       profile:
-        description: Profile to record (omnipython, boards, palettes, pdwidgets, pygraphics, pngio, gifio, ttfio, tsmux, jpegio, svgio, pixelops, qrio, picotts, audioinstruments, audioeffects, audiocomponent, audiovorbis, applibs, adafruit). Empty rebuilds from the pins as they are.
+        description: Profile to record (omnipython, boards, palettes, pdwidgets, pygraphics, pngio, gifio, ttfio, tsmux, jpegio, svgio, pixelops, qrio, pymunk, picotts, audioinstruments, audioeffects, audiocomponent, audiovorbis, applibs, adafruit). Empty rebuilds from the pins as they are.
         default: ""
         type: string
       repository:

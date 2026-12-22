@@ -51,6 +51,10 @@
     "repository": "PyDevices/omnipython-builds",
     "ref": "qrio-v0.1.0"
   },
+  "pymunk": {
+    "repository": "PyDevices/omnipython-builds",
+    "ref": "pymunk-v0.1.0"
+  },
   "picotts": {
     "repository": "PyDevices/omnipython-builds",
     "ref": "picotts-v0.1.0"
