@@ -21,7 +21,7 @@
   },
   "pngio": {
     "repository": "PyDevices/omnipython-builds",
-    "ref": "pngio-v0.1.0"
+    "ref": "pngio-v0.1.1"
   },
   "gifio": {
     "repository": "PyDevices/omnipython-builds",
