@@ -8,7 +8,7 @@ The packages come from these repositories:
 | --- | --- |
 | [omnipython](https://github.com/PyDevices/omnipython) | `omnipython` (the display, audio, event and timing libraries), `omnipython-desktop`, `bledev`, `midiports`, `hmilink`, `palettes`, `pdwidgets`, the `usb-*` packages, every board config and every driver |
 | [pygraphics](https://github.com/PyDevices/pygraphics) | `pygraphics` |
-| [omnipython-builds](https://github.com/PyDevices/omnipython-builds) | `gifio`, `jpegio`, `picotts`, `pngio`, `svgio`, `ttfio` and `tsmux`, as native modules for stock MicroPython, one build per architecture |
+| [omnipython-builds](https://github.com/PyDevices/omnipython-builds) | `gifio`, `jpegio`, `picotts`, `pixelops`, `pngio`, `svgio`, `ttfio` and `tsmux`, as native modules for stock MicroPython, one build per architecture |
 | [audiodsp](https://github.com/PyDevices/audiodsp) | `audiocomponent` (shared controls installed with `audioinstruments` and `audioeffects`) and `audiovorbis` (the native Ogg Vorbis decoder for stock MicroPython, one build per architecture) |
 | [audioinstruments](https://github.com/PyDevices/audioinstruments), [audioeffects](https://github.com/PyDevices/audioeffects) | `audioinstruments`, `audioeffects` |
 | [apps](https://github.com/PyDevices/apps) | `applibs`: one package holding every library in the repository's `lib/` (applibs.app, applibs.ui and the other parts of applibs, and chatclient, sayso and the rest), each imported under its own name |

@@ -43,6 +43,10 @@
     "repository": "PyDevices/omnipython-builds",
     "ref": "svgio-v0.1.0"
   },
+  "pixelops": {
+    "repository": "PyDevices/omnipython-builds",
+    "ref": "pixelops-v0.1.0"
+  },
   "picotts": {
     "repository": "PyDevices/omnipython-builds",
     "ref": "picotts-v0.1.0"

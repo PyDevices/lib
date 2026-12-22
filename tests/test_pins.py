@@ -41,6 +41,7 @@ PINS = {
     "tsmux": {"repository": "PyDevices/omnipython-builds", "ref": "tsmux-v0.1.0"},
     "jpegio": {"repository": "PyDevices/omnipython-builds", "ref": "jpegio-v0.1.0"},
     "svgio": {"repository": "PyDevices/omnipython-builds", "ref": "svgio-v0.1.0"},
+    "pixelops": {"repository": "PyDevices/omnipython-builds", "ref": "pixelops-v0.1.0"},
     "picotts": {"repository": "PyDevices/omnipython-builds", "ref": "picotts-v0.1.0"},
     "adafruit": {"repository": "adafruit/Adafruit_CircuitPython_Bundle", "ref": "20261101"},
 }
@@ -191,6 +192,16 @@ class Applying(Checkout):
         for args in (("svgio", "PyDevices/omnipython-builds", "v0.1.1"),
                      ("svgio", "PyDevices/omnipython-builds", "pngio-v0.1.1"),
                      ("pygraphics", "PyDevices/pygraphics", "svgio-v0.1.1")):
+            with self.assertRaises(SystemExit, msg=args):
+                pins.apply(*args)
+
+    def test_pixelops_takes_its_own_prefixed_tag(self):
+        self.use(self.clone("a"))
+        pins.apply("pixelops", "PyDevices/omnipython-builds", "pixelops-v0.1.1.dev0")
+        self.assertEqual(pins.load()["pixelops"]["ref"], "pixelops-v0.1.1.dev0")
+        for args in (("pixelops", "PyDevices/omnipython-builds", "v0.1.1"),
+                     ("pixelops", "PyDevices/omnipython-builds", "pngio-v0.1.1"),
+                     ("pygraphics", "PyDevices/pygraphics", "pixelops-v0.1.1")):
             with self.assertRaises(SystemExit, msg=args):
                 pins.apply(*args)
 
