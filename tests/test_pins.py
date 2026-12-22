@@ -18,6 +18,7 @@ from io import StringIO
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
 
 spec = importlib.util.spec_from_file_location("pins", ROOT / "tools" / "pins.py")
 pins = importlib.util.module_from_spec(spec)
@@ -401,12 +402,36 @@ class Locking(unittest.TestCase):
         path = root / "lib-lock.json"
         original = json.dumps({"pinned": {"pngio": locked}})
         path.write_text(original)
-        with self.assertRaisesRegex(SystemExit, "pngio.*pngio-v0.1.0.*pngio-v0.1.1"):
-            pins.lock(root)
-        self.assertEqual(path.read_text(), original)
-        pins.save({"pngio": pin, "omnipython": {"repository": "PyDevices/omnipython", "ref": "v0.10.0"}})
+        profiles = {
+            "pngio": pin,
+            "omnipython": {"repository": "PyDevices/omnipython", "ref": "v0.10.0"},
+            "pygraphics": {"repository": "PyDevices/pygraphics", "ref": "v0.3.0"},
+        }
+        pins.save(profiles)
+        for overrides in ((), ["pygraphics=v0.2.0"]):
+            with self.assertRaisesRegex(SystemExit, "pngio.*pngio-v0.1.0.*pngio-v0.1.1"):
+                pins.lock(root, overrides)
+            self.assertEqual(path.read_text(), original)
         pins.lock(root, ["omnipython=v0.9.0"])
         self.assertEqual(json.loads(path.read_text())["pinned"]["pngio"]["ref"], "pngio-v0.1.0")
+
+    def test_a_native_release_can_be_recorded_before_its_root(self):
+        repository = "PyDevices/omnipython-builds"
+        root = self.dir / "root"
+        root.mkdir()
+        path = root / "lib-lock.json"
+        for root_ref, release in (
+            ("pngio-v0.1.1", "pngio-v0.1.2"),
+            ("pngio-v0.1.9", "pngio-v0.1.10rc1"),
+            ("pngio-v0.1.2rc1", "pngio-v0.1.2"),
+        ):
+            with self.subTest(root_ref=root_ref, release=release):
+                entry = {"repository": repository, "ref": root_ref, "native": "modules/pngio"}
+                path.write_text(json.dumps({"pinned": {"pngio": entry}}))
+                pins.save({"pngio": {"repository": repository, "ref": root_ref}})
+                pins.apply("pngio", repository, release)
+                pins.lock(root)
+                self.assertEqual(json.loads(path.read_text())["pinned"]["pngio"], {**entry, "ref": release})
 
     def test_a_pin_given_on_the_command_line_wins(self):
         pins.save({"audioinstruments": {"repository": "PyDevices/audioinstruments", "ref": "v0.5.6.dev1"}})
