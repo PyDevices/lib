@@ -9,6 +9,8 @@ Everything runs against throwaway git repositories; nothing is fetched.
 
 import importlib.util
 import json
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -369,6 +371,40 @@ class Recording(Checkout):
         (clone / "pins.json").write_text("{}\n")
         with self.assertRaises(SystemExit):
             pins.record("boards", "PyDevices/omnipython", BOARDS)
+
+    def test_record_cli_succeeds_when_importing_tools_writes_pycache(self):
+        clone = self.clone("cli")
+        shutil.copytree(
+            ROOT / "tools",
+            clone / "tools",
+            ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+        )
+        gitignore = ROOT / ".gitignore"
+        if gitignore.is_file():
+            shutil.copy2(gitignore, clone / ".gitignore")
+        git(clone, "add", ".")
+        git(clone, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "tools")
+        git(clone, "push", "-q", "origin", "HEAD:main")
+        env = {k: v for k, v in os.environ.items() if k != "PYTHONDONTWRITEBYTECODE"}
+        result = subprocess.run(
+            [
+                sys.executable,
+                "tools/pins.py",
+                "record",
+                "--profile",
+                "palettes",
+                "--repository",
+                "PyDevices/omnipython",
+                "--ref",
+                "palettes-v0.0.14",
+            ],
+            cwd=clone,
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        self.assertEqual(self.remote_pins()["palettes"]["ref"], "palettes-v0.0.14")
 
     def test_a_refused_request_pushes_nothing(self):
         self.use(self.clone("a"))
