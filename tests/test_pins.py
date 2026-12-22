@@ -44,6 +44,7 @@ PINS = {
     "pixelops": {"repository": "PyDevices/omnipython-builds", "ref": "pixelops-v0.1.0"},
     "qrio": {"repository": "PyDevices/omnipython-builds", "ref": "qrio-v0.1.0"},
     "picotts": {"repository": "PyDevices/omnipython-builds", "ref": "picotts-v0.1.0"},
+    "pymunk": {"repository": "PyDevices/omnipython-builds", "ref": "pymunk-v0.1.0"},
     "adafruit": {"repository": "adafruit/Adafruit_CircuitPython_Bundle", "ref": "20261101"},
 }
 
@@ -213,6 +214,16 @@ class Applying(Checkout):
         for args in (("qrio", "PyDevices/omnipython-builds", "v0.1.1"),
                      ("qrio", "PyDevices/omnipython-builds", "pngio-v0.1.1"),
                      ("pygraphics", "PyDevices/pygraphics", "qrio-v0.1.1")):
+            with self.assertRaises(SystemExit, msg=args):
+                pins.apply(*args)
+
+    def test_pymunk_takes_its_own_prefixed_tag(self):
+        self.use(self.clone("a"))
+        pins.apply("pymunk", "PyDevices/omnipython-builds", "pymunk-v0.1.1.dev0")
+        self.assertEqual(pins.load()["pymunk"]["ref"], "pymunk-v0.1.1.dev0")
+        for args in (("pymunk", "PyDevices/omnipython-builds", "v0.1.1"),
+                     ("pymunk", "PyDevices/omnipython-builds", "qrio-v0.1.1"),
+                     ("pygraphics", "PyDevices/pygraphics", "pymunk-v0.1.1")):
             with self.assertRaises(SystemExit, msg=args):
                 pins.apply(*args)
 
