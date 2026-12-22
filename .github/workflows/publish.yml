@@ -17,6 +17,9 @@ name: Publish the index
 # pending one's release. (pins.json therefore says what was asked for; a
 # build that fails leaves its pin there, and the next build fails the same way
 # until the pin is fixed.)
+# A native release can be recorded in pins.json before omnipython's
+# lib-lock.json names it, so the lock guards in pins.py must allow pins
+# to be ahead of the root.
 #
 # The deploys queue in a group of their own. In the builds' group, a run's
 # deploy would arrive as the newest pending job and cancel a later run's
