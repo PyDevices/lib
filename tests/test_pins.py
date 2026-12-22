@@ -235,6 +235,33 @@ class Verifying(unittest.TestCase):
         with redirect_stdout(StringIO()), self.assertRaisesRegex(SystemExit, "audiocomponent: not in the index"):
             pins.verify(self.index, root)
 
+    def test_locked_native_package_requires_assets_in_the_current_index(self):
+        self.bundle("20261110")
+        pins.save({**pins.load(), "pngio": {"repository": "PyDevices/omnipython-builds", "ref": "pngio-v0.1.1"}})
+        root = self.dir / "src"
+        root.mkdir()
+        (root / "lib-lock.json").write_text(json.dumps({"pinned": {
+            "pygraphics": {"repository": "PyDevices/pygraphics", "ref": "v0.1.0"},
+            "pngio": {"repository": "PyDevices/omnipython-builds", "ref": "pngio-v0.1.1", "native": "modules/pngio"},
+        }}))
+        latest = self.index / "package" / "py" / "pngio" / "latest.json"
+        latest.parent.mkdir(parents=True)
+        latest.write_text(json.dumps({"version": "0.1.1"}))
+        with redirect_stdout(StringIO()), self.assertRaisesRegex(SystemExit, "pngio:.*native"):
+            pins.verify(self.index, root)
+        latest = self.index / "package" / "6" / "pngio" / "latest.json"
+        latest.parent.mkdir(parents=True)
+        latest.write_text(json.dumps({"version": "0.1.1", "native_v2": {"6.3": {"armv7m": {}}}}))
+        with redirect_stdout(StringIO()), self.assertRaisesRegex(SystemExit, "pngio:.*native"):
+            pins.verify(self.index, root)
+        for field, assets in (
+            ("native_v2", {"6.3": {"armv7m": {"A": [["pngio.mpy", "abcd"]]}}}),
+            ("native", {"6.3": {"armv7m": [["pngio.mpy", "abcd"]]}}),
+        ):
+            latest.write_text(json.dumps({"version": "0.1.1", field: assets}))
+            with redirect_stdout(StringIO()):
+                pins.verify(self.index, root)
+
     def test_no_copy_fails(self):
         with redirect_stdout(StringIO()), self.assertRaisesRegex(SystemExit, "no adafruit/index.json"):
             pins.verify(self.index)
@@ -364,6 +391,22 @@ class Locking(unittest.TestCase):
                 {"repository": "PyDevices/audioinstruments", "ref": "v0.5.0", "formerly": ["PyDevices/audiocomponents"]},
                 {"repository": "PyDevices/somewhere-else", "ref": "v0.4.0"},
             )
+
+    def test_conflicting_native_ref_is_refused_before_the_lock_is_written(self):
+        pin = {"repository": "PyDevices/omnipython-builds", "ref": "pngio-v0.1.0"}
+        locked = {"repository": "PyDevices/omnipython-builds", "ref": "pngio-v0.1.1", "native": "modules/pngio"}
+        pins.save({"pngio": pin})
+        root = self.dir / "root"
+        root.mkdir()
+        path = root / "lib-lock.json"
+        original = json.dumps({"pinned": {"pngio": locked}})
+        path.write_text(original)
+        with self.assertRaisesRegex(SystemExit, "pngio.*pngio-v0.1.0.*pngio-v0.1.1"):
+            pins.lock(root)
+        self.assertEqual(path.read_text(), original)
+        pins.save({"pngio": pin, "omnipython": {"repository": "PyDevices/omnipython", "ref": "v0.10.0"}})
+        pins.lock(root, ["omnipython=v0.9.0"])
+        self.assertEqual(json.loads(path.read_text())["pinned"]["pngio"]["ref"], "pngio-v0.1.0")
 
     def test_a_pin_given_on_the_command_line_wins(self):
         pins.save({"audioinstruments": {"repository": "PyDevices/audioinstruments", "ref": "v0.5.6.dev1"}})

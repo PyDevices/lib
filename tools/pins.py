@@ -251,6 +251,8 @@ def lock(root: Path, overrides: list[str] = ()) -> None:
         pin = pins.get(name)
         if pin is None or not pin["ref"]:
             raise SystemExit(f"lib-lock.json pins {name!r}, which pins.json does not")
+        if entry.get("native") and not overrides and pin["ref"] != entry["ref"]:
+            raise SystemExit(f"{name}: pins.json says {pin['ref']}, lib-lock.json says {entry['ref']}")
         if pin["repository"] != entry["repository"]:
             # A root released before a package moved still names its old
             # repository: pins.json lists that as the package's "formerly".
@@ -259,6 +261,12 @@ def lock(root: Path, overrides: list[str] = ()) -> None:
             entry["repository"] = pin["repository"]
         entry["ref"] = pin["ref"]
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+def _has_native_files(value: object) -> bool:
+    if isinstance(value, dict):
+        return any(_has_native_files(child) for child in value.values())
+    return isinstance(value, list) and bool(value)
 
 
 def verify(index: Path, root: Path | None = None) -> None:
@@ -305,6 +313,12 @@ def verify(index: Path, root: Path | None = None) -> None:
             bad.append(f"{name}: not in the index")
             continue
         got = json.loads(latest.read_text(encoding="utf-8"))["version"]
+        if named is not None and named.get(name, {}).get("native"):
+            # A package with Python wrappers can omit native files from py.
+            compiled = index / "package" / "6" / name / "latest.json"
+            body = json.loads(compiled.read_text(encoding="utf-8")) if compiled.is_file() else {}
+            if not _has_native_files(body.get("native_v2", body.get("native"))):
+                bad.append(f"{name}: channel 6 omits the locked native asset set")
         if want is not None and got != want:
             bad.append(f"{name}: index has {got}, pins.json says {want}")
         print(f"  {name} {got}")
