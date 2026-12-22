@@ -35,6 +35,7 @@ PINS = {
     "pngio": {"repository": "PyDevices/omnipython-builds", "ref": "pngio-v0.1.0"},
     "gifio": {"repository": "PyDevices/omnipython-builds", "ref": "gifio-v0.1.0"},
     "ttfio": {"repository": "PyDevices/omnipython-builds", "ref": "ttfio-v0.1.0"},
+    "picotts": {"repository": "PyDevices/omnipython-builds", "ref": "picotts-v0.1.0"},
     "adafruit": {"repository": "adafruit/Adafruit_CircuitPython_Bundle", "ref": "20261101"},
 }
 
@@ -138,6 +139,22 @@ class Applying(Checkout):
         for args in (("ttfio", "PyDevices/omnipython-builds", "v0.1.1"),
                      ("ttfio", "PyDevices/omnipython-builds", "pngio-v0.1.1"),
                      ("pygraphics", "PyDevices/pygraphics", "ttfio-v0.1.1")):
+            with self.assertRaises(SystemExit, msg=args):
+                pins.apply(*args)
+
+    def test_picotts_is_registered_in_production_pins(self):
+        actual = json.loads((ROOT / "pins.json").read_text())
+        self.assertEqual(actual["picotts"]["repository"], "PyDevices/omnipython-builds")
+        self.assertTrue(actual["picotts"]["ref"].startswith("picotts-v"))
+
+    def test_picotts_takes_its_own_prefixed_tag(self):
+        self.use(self.clone("a"))
+        pins.apply("picotts", "PyDevices/omnipython-builds", "picotts-v0.1.1.dev0")
+        self.assertEqual(pins.load()["picotts"]["ref"], "picotts-v0.1.1.dev0")
+        for args in (("picotts", "PyDevices/omnipython-builds", "v0.1.1"),
+                     ("picotts", "PyDevices/omnipython-builds", "ttfio-v0.1.1"),
+                     ("picotts", "PyDevices/pygraphics", "picotts-v0.1.1"),
+                     ("pygraphics", "PyDevices/pygraphics", "picotts-v0.1.1")):
             with self.assertRaises(SystemExit, msg=args):
                 pins.apply(*args)
 
