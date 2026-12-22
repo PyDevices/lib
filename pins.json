@@ -35,6 +35,10 @@
     "repository": "PyDevices/omnipython-builds",
     "ref": "tsmux-v0.1.0"
   },
+  "jpegio": {
+    "repository": "PyDevices/omnipython-builds",
+    "ref": "jpegio-v0.1.0"
+  },
   "picotts": {
     "repository": "PyDevices/omnipython-builds",
     "ref": "picotts-v0.1.0"

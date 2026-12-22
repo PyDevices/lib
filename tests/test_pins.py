@@ -37,6 +37,7 @@ PINS = {
     "gifio": {"repository": "PyDevices/omnipython-builds", "ref": "gifio-v0.1.0"},
     "ttfio": {"repository": "PyDevices/omnipython-builds", "ref": "ttfio-v0.1.0"},
     "tsmux": {"repository": "PyDevices/omnipython-builds", "ref": "tsmux-v0.1.0"},
+    "jpegio": {"repository": "PyDevices/omnipython-builds", "ref": "jpegio-v0.1.0"},
     "picotts": {"repository": "PyDevices/omnipython-builds", "ref": "picotts-v0.1.0"},
     "adafruit": {"repository": "adafruit/Adafruit_CircuitPython_Bundle", "ref": "20261101"},
 }
@@ -167,6 +168,16 @@ class Applying(Checkout):
         for args in (("tsmux", "PyDevices/omnipython-builds", "v0.1.1"),
                      ("tsmux", "PyDevices/omnipython-builds", "pngio-v0.1.1"),
                      ("pygraphics", "PyDevices/pygraphics", "tsmux-v0.1.1")):
+            with self.assertRaises(SystemExit, msg=args):
+                pins.apply(*args)
+
+    def test_jpegio_takes_its_own_prefixed_tag(self):
+        self.use(self.clone("a"))
+        pins.apply("jpegio", "PyDevices/omnipython-builds", "jpegio-v0.1.1.dev0")
+        self.assertEqual(pins.load()["jpegio"]["ref"], "jpegio-v0.1.1.dev0")
+        for args in (("jpegio", "PyDevices/omnipython-builds", "v0.1.1"),
+                     ("jpegio", "PyDevices/omnipython-builds", "pngio-v0.1.1"),
+                     ("pygraphics", "PyDevices/pygraphics", "jpegio-v0.1.1")):
             with self.assertRaises(SystemExit, msg=args):
                 pins.apply(*args)
 
