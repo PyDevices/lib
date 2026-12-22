@@ -47,7 +47,7 @@
   },
   "audiocomponent": {
     "repository": "PyDevices/audiodsp",
-    "ref": "v0.6.21rc10"
+    "ref": "v0.6.21rc11"
   },
   "audiovorbis": {
     "repository": "PyDevices/audiodsp",
