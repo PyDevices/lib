@@ -83,6 +83,6 @@
   },
   "adafruit": {
     "repository": "adafruit/Adafruit_CircuitPython_Bundle",
-    "ref": "20261219"
+    "ref": "20261222"
   }
 }
