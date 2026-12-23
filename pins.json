@@ -1,7 +1,7 @@
 {
   "omnipython": {
     "repository": "PyDevices/omnipython",
-    "ref": "v0.10.0rc32"
+    "ref": "v0.10.0rc35"
   },
   "boards": {
     "repository": "PyDevices/omnipython",
@@ -13,7 +13,7 @@
   },
   "pdwidgets": {
     "repository": "PyDevices/omnipython",
-    "ref": "pdwidgets-v0.0.27rc1"
+    "ref": "pdwidgets-v0.0.27rc2"
   },
   "pygraphics": {
     "repository": "PyDevices/pygraphics",
@@ -83,7 +83,7 @@
   },
   "applibs": {
     "repository": "PyDevices/apps",
-    "ref": "v0.2.1rc28"
+    "ref": "v0.2.1rc29"
   },
   "adafruit": {
     "repository": "adafruit/Adafruit_CircuitPython_Bundle",
