@@ -45,7 +45,9 @@ name: Publish the index
 # those releases name are fetched from the live site four at a time (it
 # answers 429 to more), tens of thousands of them, which took 20 minutes of
 # the build's 30; they are named by their hash and never change, so the
-# step keeps them in a cache between runs and reads them from disk.
+# step keeps them in a cache between runs and reads them from disk. The `cold`
+# input skips restoring that cache so a cold run can be timed, and still saves
+# what the run fetched.
 #
 # Each attempt of a run uploads its Pages artifact under its own name, and the
 # build hands that name to the deploy. A rerun of a build that was cancelled or
@@ -81,6 +83,10 @@ on:
         description: Older releases to add beside the pinned ones, as space-separated profile=ref pairs. Give one ref per profile (for example, applibs=v0.2.1rc11). Records nothing.
         default: ""
         type: string
+      cold:
+        description: Start the older releases' files with an empty cache, to time a cold run
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -199,9 +205,11 @@ jobs:
       - name: Check no package name is also micropython-lib's
         run: python tools/pins.py overlap build/index
 
-      # The files the carried releases name, by hash. The key is new every run
-      # so each run saves the folder history.py trimmed to what it used.
-      - uses: actions/cache@v6
+      # The files the carried releases name, by hash. Restore is skipped on a
+      # cold run; save always writes the trimmed folder under a new key.
+      - name: Restore older releases' file cache
+        if: ${{ !inputs.cold }}
+        uses: actions/cache/restore@v6
         with:
           path: history-cache
           key: history-files-${{ github.run_id }}-${{ github.run_attempt }}
@@ -214,6 +222,12 @@ jobs:
           sources=()
           if [ -n "$OLDER" ]; then sources+=(--from older/index); fi
           python tools/history.py carry build/index "${sources[@]}" --from https://lib.omnipython.org --cache history-cache
+
+      - name: Save older releases' file cache
+        uses: actions/cache/save@v6
+        with:
+          path: history-cache
+          key: history-files-${{ github.run_id }}-${{ github.run_attempt }}
 
       # Each deploy replaces the whole site, so a package list an installing
       # board read just before it can name a file the new site lacks. Carry
