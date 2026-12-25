@@ -56,9 +56,9 @@ def write_index(root, packages, latest=None, deps=None):
     (root / "index.json").write_text(json.dumps({"v": 2, "updated": 1, "packages": listed}))
 
 
-def run(index, *sources):
+def run(index, *sources, cache=None):
     with redirect_stdout(StringIO()):
-        history.carry(index, [str(source) for source in sources])
+        history.carry(index, [str(source) for source in sources], cache)
 
 
 class Choosing(unittest.TestCase):
@@ -324,6 +324,51 @@ class Carrying(unittest.TestCase):
         write_index(self.new, {"pkg": {"0.9.1.dev0": {"py": {"a.py": b"y"}}}})
         with self.assertRaises(SystemExit):
             run(self.new, self.live)
+
+    def test_a_cache_is_filled_then_read_before_the_source(self):
+        write_index(self.live, {"pkg": {"0.9.0": {"py": {"a.py": b"x"}}}})
+        write_index(self.new, {"pkg": {"0.9.1.dev0": {"py": {"a.py": b"y"}}}})
+        cache = self.dir / "cache"
+        run(self.new, self.live, cache=cache)
+        digest = short(b"x")
+        self.assertEqual((cache / digest[:2] / digest).read_bytes(), b"x")
+        # The live copy goes away: the next build still carries the file, from the cache.
+        (self.live / "file" / digest[:2] / digest).unlink()
+        write_index(self.new, {"pkg": {"0.9.1.dev0": {"py": {"a.py": b"y"}}}})
+        run(self.new, self.live, cache=cache)
+        self.assertTrue(self.served(b"x"))
+
+    def test_a_cached_file_that_fails_its_hash_is_fetched_again(self):
+        write_index(self.live, {"pkg": {"0.9.0": {"py": {"a.py": b"x"}}}})
+        write_index(self.new, {"pkg": {"0.9.1.dev0": {"py": {"a.py": b"y"}}}})
+        digest = short(b"x")
+        cache = self.dir / "cache"
+        (cache / digest[:2]).mkdir(parents=True)
+        (cache / digest[:2] / digest).write_bytes(b"corrupt")
+        run(self.new, self.live, cache=cache)
+        self.assertTrue(self.served(b"x"))
+        self.assertEqual((cache / digest[:2] / digest).read_bytes(), b"x")
+
+    def test_the_cache_keeps_only_what_the_run_used(self):
+        write_index(self.live, {"pkg": {"0.9.0": {"py": {"a.py": b"x"}}}})
+        write_index(self.new, {"pkg": {"0.9.1.dev0": {"py": {"a.py": b"y"}}}})
+        cache = self.dir / "cache"
+        stale = short(b"stale")
+        (cache / stale[:2]).mkdir(parents=True)
+        (cache / stale[:2] / stale).write_bytes(b"stale")
+        run(self.new, self.live, cache=cache)
+        self.assertFalse((cache / stale[:2] / stale).exists())
+        self.assertTrue((cache / short(b"x")[:2] / short(b"x")).is_file())
+
+    def test_a_bad_file_is_not_cached(self):
+        write_index(self.live, {"pkg": {"0.9.0": {"py": {"a.py": b"x"}}}})
+        digest = short(b"x")
+        (self.live / "file" / digest[:2] / digest).write_bytes(b"tampered")
+        write_index(self.new, {"pkg": {"0.9.1.dev0": {"py": {"a.py": b"y"}}}})
+        cache = self.dir / "cache"
+        with self.assertRaises(SystemExit):
+            run(self.new, self.live, cache=cache)
+        self.assertFalse((cache / digest[:2] / digest).exists())
 
 
 if __name__ == "__main__":

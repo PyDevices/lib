@@ -32,6 +32,10 @@ Every source must answer: a source that can't be read fails the build rather
 than drop the releases only it still holds. ``--from`` takes a URL or a local
 index folder, and comes in order of preference.
 
+``--cache`` names a folder of files kept between runs. Files are named by their hash
+and checked on every read, so a cached file can't be stale or wrong; the folder is
+trimmed to the files a run used.
+
 Standard library only.
 """
 
@@ -233,8 +237,25 @@ def _expired_applibs(archive: dict[str, dict[str, dict[str, str]]]) -> set[str]:
     }
 
 
-def carry_one(index: Path, sources: list[str]) -> int:
-    """Carry the kept versions from sources (URLs) into one index folder. Returns how many it copied."""
+def _cached(cache: Path | None, short: str) -> bytes | None:
+    """A file kept from an earlier run, if it is there and still hashes as its name says."""
+    if cache is None:
+        return None
+    try:
+        data = (cache / short[:2] / short).read_bytes()
+    except FileNotFoundError:
+        return None
+    return data if hashlib.sha256(data).hexdigest().startswith(short) else None
+
+
+def carry_one(index: Path, sources: list[str], cache: Path | None = None, used: set[str] | None = None) -> int:
+    """Carry the kept versions from sources (URLs) into one index folder. Returns how many it copied.
+
+    With a cache folder, a file is read from there before the network, and every file
+    fetched is stored there once its hash checks. A file's name is its hash, so a cached
+    file is never stale; one that no longer hashes as named is fetched again.
+    ``used`` collects the hashes this run needed, for ``prune``.
+    """
     path = index / "index.json"
     built = json.loads(path.read_text(encoding="utf-8"))
     listed = [(base, _read_packages(base)) for base in sources]
@@ -311,17 +332,25 @@ def carry_one(index: Path, sources: list[str]) -> int:
                 if not (index / "file" / short[:2] / short).is_file():
                     files.setdefault(short, base)
 
-    def fetch_file(item: tuple[str, str]) -> tuple[str, str, bytes | None]:
+    def fetch_file(item: tuple[str, str]) -> tuple[str, str, bytes | None, bool]:
         short, base = item
-        return short, base, _get(f"{base}/file/{short[:2]}/{short}")
+        data = _cached(cache, short)
+        if data is not None:
+            return short, base, data, True
+        return short, base, _get(f"{base}/file/{short[:2]}/{short}"), False
 
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
-        for short, base, data in pool.map(fetch_file, files.items()):
+        for short, base, data, from_cache in pool.map(fetch_file, files.items()):
             if data is None or not hashlib.sha256(data).hexdigest().startswith(short):
                 raise SystemExit(f"{base}/file/{short[:2]}/{short} isn't served as its hash says")
             target = index / "file" / short[:2] / short
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
+            if cache is not None and not from_cache:
+                (cache / short[:2]).mkdir(parents=True, exist_ok=True)
+                (cache / short[:2] / short).write_bytes(data)
+    if used is not None:
+        used.update(files)
     # Built and retained manifests can also be served by their direct URLs.
     if retire_legacy:
         for manifest in built_manifests:
@@ -338,12 +367,25 @@ def carry_one(index: Path, sources: list[str]) -> int:
     return len(wanted)
 
 
-def carry(index: Path, sources: list[str]) -> None:
+def prune(cache: Path, used: set[str]) -> int:
+    """Delete the cached files this run didn't need, so the cache doesn't grow with every release."""
+    gone = 0
+    for path in cache.glob("??/*"):
+        if path.name not in used:
+            path.unlink()
+            gone += 1
+    return gone
+
+
+def carry(index: Path, sources: list[str], cache: Path | None = None) -> None:
     """Carry the kept versions into index, and into its untested index when it has one."""
     bases = [_base(source) for source in sources]
-    carry_one(index, bases)
+    used: set[str] = set()
+    carry_one(index, bases, cache, used)
     if (index / UNTESTED_DIR / "index.json").is_file():
-        carry_one(index / UNTESTED_DIR, [f"{base}/{UNTESTED_DIR}" for base in bases])
+        carry_one(index / UNTESTED_DIR, [f"{base}/{UNTESTED_DIR}" for base in bases], cache, used)
+    if cache is not None:
+        print(f"{cache}: {len(used)} files in use, {prune(cache, used)} dropped")
 
 
 def main() -> None:
@@ -357,8 +399,13 @@ def main() -> None:
         action="append",
         help=f"an index to carry releases from, a URL or a folder, in order of preference (default {LIVE_INDEX})",
     )
+    c.add_argument(
+        "--cache",
+        type=Path,
+        help="a folder of files kept from earlier runs, read before the network and filled as files arrive",
+    )
     args = parser.parse_args()
-    carry(args.index, args.sources or [LIVE_INDEX])
+    carry(args.index, args.sources or [LIVE_INDEX], args.cache)
 
 
 if __name__ == "__main__":
