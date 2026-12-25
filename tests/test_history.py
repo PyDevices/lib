@@ -371,46 +371,163 @@ class Carrying(unittest.TestCase):
         self.assertFalse((cache / digest[:2] / digest).exists())
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class Busy(unittest.TestCase):
-    """A site that answers 429 is waited out, not given up on."""
+    """A site that answers 429 is waited out across workers, not given up on."""
 
     def setUp(self):
+        import threading
+
+        self.lock = threading.Lock()
+        self.now = 0.0
+        self.slept = []
+        self.saved = (
+            history.urllib.request.urlopen,
+            history._sleep,
+            getattr(history, "_clock", None),
+            getattr(history, "_not_before", None),
+        )
+
+        def sleep(seconds):
+            with self.lock:
+                self.slept.append(seconds)
+                self.now += seconds
+
+        def clock():
+            with self.lock:
+                return self.now
+
+        history._sleep = sleep
+        history._clock = clock
+        history._not_before = 0.0
+
+    def tearDown(self):
+        urlopen, sleep, clock, not_before = self.saved
+        history.urllib.request.urlopen = urlopen
+        history._sleep = sleep
+        if clock is not None:
+            history._clock = clock
+        if not_before is not None:
+            history._not_before = not_before
+
+    def _error(self, url, code=429, retry_after=None):
         import urllib.error
         from email.message import Message
 
-        self.calls = 0
-        self.slept = []
         headers = Message()
-        headers["Retry-After"] = "7"
+        if retry_after is not None:
+            headers["Retry-After"] = str(retry_after)
+        return urllib.error.HTTPError(url, code, "Too Many Requests", headers, None)
 
-        def urlopen(url, timeout):
-            self.calls += 1
-            if self.calls <= 4:
-                raise urllib.error.HTTPError(url, 429, "Too Many Requests", headers, None)
+    def _response(self, body=b"body"):
+        class Response:
+            def __enter__(self):
+                return self
 
-            class Response:
-                def __enter__(self):
-                    return self
+            def __exit__(self, *exc):
+                return False
 
-                def __exit__(self, *exc):
-                    return False
+            def read(self):
+                return body
 
-                def read(self):
-                    return b"body"
-
-            return Response()
-
-        self.saved = (history.urllib.request.urlopen, history._sleep)
-        history.urllib.request.urlopen = urlopen
-        history._sleep = self.slept.append
-
-    def tearDown(self):
-        history.urllib.request.urlopen, history._sleep = self.saved
+        return Response()
 
     def test_four_429s_then_the_body(self):
-        self.assertEqual(history._get("https://example.invalid/file/ab/abcdef12"), b"body")
+        calls = 0
+
+        def urlopen(url, timeout):
+            nonlocal calls
+            calls += 1
+            if calls <= 4:
+                raise self._error(url, 429, retry_after=7)
+            return self._response()
+
+        history.urllib.request.urlopen = urlopen
+        with redirect_stdout(StringIO()):
+            self.assertEqual(history._get("https://example.invalid/file/ab/abcdef12"), b"body")
         self.assertEqual(self.slept, [7.0, 7.0, 7.0, 8.0])
+
+    def test_long_429_is_waited_out(self):
+        calls = 0
+
+        def urlopen(url, timeout):
+            nonlocal calls
+            calls += 1
+            if calls <= 8:
+                raise self._error(url, 429, retry_after=30)
+            return self._response()
+
+        history.urllib.request.urlopen = urlopen
+        out = StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(history._get("https://example.invalid/file/ab/abcdef12"), b"body")
+        self.assertEqual(calls, 9)
+        self.assertGreater(sum(self.slept), 31.0)
+        self.assertLessEqual(max(self.slept), history._BUSY_MAX_WAIT)
+        self.assertIn("answered 429; every request waits", out.getvalue())
+
+    def test_429_past_budget_fails(self):
+        def urlopen(url, timeout):
+            raise self._error(url, 429, retry_after=30)
+
+        history.urllib.request.urlopen = urlopen
+        with redirect_stdout(StringIO()), self.assertRaises(SystemExit):
+            history._get("https://example.invalid/file/ab/abcdef12")
+        self.assertGreater(sum(self.slept), 31.0)
+        self.assertLessEqual(sum(self.slept), history._BUSY_BUDGET)
+
+    def test_gate_makes_a_second_caller_wait(self):
+        import threading
+
+        first_waiting = threading.Event()
+        release_first = threading.Event()
+        seen = {}
+        first_calls = 0
+
+        def sleep(seconds):
+            with self.lock:
+                start = self.now
+                self.slept.append((threading.current_thread().name, seconds))
+            if threading.current_thread().name == "first":
+                first_waiting.set()
+                release_first.wait(timeout=5)
+            else:
+                release_first.set()
+            with self.lock:
+                self.now = max(self.now, start + seconds)
+
+        def urlopen(url, timeout):
+            nonlocal first_calls
+            if url.endswith("/one"):
+                first_calls += 1
+                if first_calls == 1:
+                    raise self._error(url, 429, retry_after=30)
+                seen["one"] = history._clock()
+                return self._response(b"one")
+            seen["two"] = history._clock()
+            release_first.set()
+            return self._response(b"two")
+
+        history._sleep = sleep
+        history.urllib.request.urlopen = urlopen
+        results = {}
+
+        def fetch(key, url):
+            with redirect_stdout(StringIO()):
+                results[key] = history._get(url)
+
+        t1 = threading.Thread(target=fetch, args=("one", "https://example.invalid/one"), name="first")
+        t2 = threading.Thread(target=fetch, args=("two", "https://example.invalid/two"), name="second")
+        t1.start()
+        self.assertTrue(first_waiting.wait(timeout=5))
+        t2.start()
+        t1.join(timeout=5)
+        t2.join(timeout=5)
+        self.assertFalse(t1.is_alive())
+        self.assertFalse(t2.is_alive())
+        self.assertEqual(results, {"one": b"one", "two": b"two"})
+        self.assertIn(("second", 30.0), self.slept)
+        self.assertGreaterEqual(seen["two"], 30.0)
+
+
+if __name__ == "__main__":
+    unittest.main()

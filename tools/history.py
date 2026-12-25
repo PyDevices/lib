@@ -45,6 +45,7 @@ import argparse
 import hashlib
 import json
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -128,21 +129,62 @@ def _base(source: str) -> str:
 
 #: How many files are read from a site at once. The live index answers 429 to sixteen.
 WORKERS = 4
+#: How long one URL will wait out 429/503 answers before giving up, and the longest single wait.
+_BUSY_BUDGET = 600.0
+_BUSY_MAX_WAIT = 120.0
+
+_gate_lock = threading.Lock()
+_not_before = 0.0
 
 
 def _sleep(seconds: float) -> None:
     time.sleep(seconds)
 
 
+def _clock() -> float:
+    return time.monotonic()
+
+
+def _wait_for_gate() -> None:
+    """Wait until the shared backoff gate lets another request through."""
+    target = 0.0
+    while True:
+        with _gate_lock:
+            until = _not_before
+            now = _clock()
+        if until <= max(now, target):
+            return
+        _sleep(until - max(now, target))
+        target = until
+
+
+def _push_gate(wait: float) -> bool:
+    """Push the shared gate out by wait seconds; report whether it moved meaningfully."""
+    global _not_before
+    with _gate_lock:
+        now = _clock()
+        target = now + wait
+        if target <= _not_before:
+            return False
+        announced = _not_before <= now or target > _not_before + 1.0
+        _not_before = target
+        return announced
+
+
 def _get(url: str, tries: int = 6) -> bytes | None:
     """The body at url, or None when there's nothing there; other failures end the run after tries.
 
-    A site that says it is busy (429 or 503) is waited out: for as long as its
-    Retry-After asks, or for twice as long each time, up to a minute.
+    A site that says it is busy (429 or 503) pauses every worker together: for
+    as long as its Retry-After asks, or for twice as long each time, up to two
+    minutes a wait and ten minutes for one URL.
     """
     failure: OSError | None = None
-    for attempt in range(tries):
-        wait = float(2**attempt)
+    other_attempts = 0
+    busy_attempts = 0
+    busy_waited = 0.0
+    while True:
+        if not url.startswith("file:"):
+            _wait_for_gate()
         try:
             with urllib.request.urlopen(url, timeout=60) as response:
                 return response.read()
@@ -151,17 +193,28 @@ def _get(url: str, tries: int = 6) -> bytes | None:
                 return None
             failure = exc
             if exc.code in (429, 503):
+                wait = float(2**busy_attempts)
                 retry_after = exc.headers.get("Retry-After", "") if exc.headers else ""
                 if retry_after.strip().isdigit():
                     wait = max(wait, float(retry_after))
+                wait = min(wait, _BUSY_MAX_WAIT)
+                busy_attempts += 1
+                if busy_waited + wait > _BUSY_BUDGET:
+                    break
+                busy_waited += wait
+                if _push_gate(wait):
+                    print(f"history: {url} answered {exc.code}; every request waits {wait:g} s", flush=True)
+                continue
         except urllib.error.URLError as exc:
             if url.startswith("file:"):
                 return None
             failure = exc
         except OSError as exc:
             failure = exc
-        if attempt + 1 < tries:
-            _sleep(min(wait, 60.0))
+        other_attempts += 1
+        if other_attempts >= tries:
+            break
+        _sleep(min(float(2 ** (other_attempts - 1)), 60.0))
     raise SystemExit(f"can't read {url}: {failure}")
 
 
