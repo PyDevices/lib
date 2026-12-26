@@ -68,7 +68,7 @@
   },
   "audioeffects": {
     "repository": "PyDevices/audioeffects",
-    "ref": "v0.5.4rc6",
+    "ref": "v0.5.4rc7",
     "formerly": [
       "PyDevices/audiocomponents"
     ]
