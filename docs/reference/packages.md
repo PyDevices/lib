@@ -7,7 +7,7 @@ The packages come from these repositories:
 | From | Packages |
 | --- | --- |
 | [omnipython](https://github.com/PyDevices/omnipython) | `omnipython` (the display, audio, event and timing libraries), `omnipython-desktop`, `bledev`, `midiports`, `hmilink`, `palettes`, `pdwidgets`, the `usb-*` packages, every board config and every driver |
-| [Gamekit](https://github.com/PyDevices/omnipython/blob/main/docs/how-it-works/gamekit-on-boards.md) | `gamekit` and `gamekit-compat`, for boards with a framebuffer screen |
+| [Gamekit](https://github.com/PyDevices/omnipython/blob/main/docs/how-it-works/gamekit-on-boards.md) | `gamelibs`, `gamelibs-compat`, `games` and the individual `game-*` installs |
 | [pygraphics](https://github.com/PyDevices/pygraphics) | `pygraphics` |
 | [omnipython-builds](https://github.com/PyDevices/omnipython-builds) | `gifio`, `jpegio`, `picotts`, `pixelops`, `pngio`, `pymunk`, `qrio`, `svgio`, `ttfio` and `tsmux`, as native modules for stock MicroPython, one build per architecture |
 | [audiodsp](https://github.com/PyDevices/audiodsp) | `audiocomponent` (shared controls installed with `audioinstruments` and `audioeffects`) and `audiovorbis` (the native Ogg Vorbis decoder for stock MicroPython, one build per architecture) |

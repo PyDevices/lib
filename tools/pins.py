@@ -56,7 +56,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tomllib
 import time
 import urllib.request
 from pathlib import Path
@@ -245,32 +244,6 @@ def _package_folder(checkout: Path, name: str) -> Path:
     return nested if nested.is_dir() or (checkout / "packages").is_dir() else checkout / name
 
 
-GAME_PACKAGES = ("gamekit", "gamekit-compat")
-
-
-def overlay_games(root: Path, checkout: Path) -> None:
-    """Supply Gamekit to the index builder from the tagged games checkout."""
-    split_path = root / "mip-split.toml"
-    games_split = (checkout / "mip-split.toml").read_text(encoding="utf-8")
-    if set(tomllib.loads(games_split)) != set(GAME_PACKAGES):
-        raise SystemExit("games mip-split.toml must declare gamekit and gamekit-compat")
-    version = tomllib.loads((checkout / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
-    split = split_path.read_text(encoding="utf-8")
-    lines = []
-    keep = True
-    for line in split.splitlines(keepends=True):
-        if line.startswith("["):
-            keep = line.strip()[1:-1] not in GAME_PACKAGES
-        if keep:
-            lines.append(line)
-    for name in GAME_PACKAGES:
-        destination = root / "packages" / name
-        shutil.rmtree(destination, ignore_errors=True)
-        shutil.copytree(checkout / "packages" / name, destination)
-        (destination / "VERSION").write_text(version + "\n", encoding="utf-8")
-    split_path.write_text("".join(lines).rstrip() + "\n\n" + games_split, encoding="utf-8")
-
-
 def _ref_version(ref: str) -> str:
     return ref.split("-v", 1)[-1].removeprefix("v")
 
@@ -323,11 +296,11 @@ def verify(index: Path, root: Path | None = None) -> None:
     bad = []
     for name, pin in pins.items():
         if name == "games":
-            if not pin["ref"] and root is not None and (root / "GAMEKIT_REF").is_file():
+            if not pin["ref"] and root is not None and (root / "GAMELIBS_REF").is_file():
                 bad.append("games: pin the Gamekit release before publishing this OmniPython version")
             if pin["ref"]:
                 want = _ref_version(pin["ref"])
-                for package in GAME_PACKAGES:
+                for package in ("gamelibs", "gamelibs-compat", "games"):
                     manifest = published / package / "latest.json"
                     got = json.loads(manifest.read_text(encoding="utf-8"))["version"] if manifest.is_file() else None
                     if got != want:
@@ -429,9 +402,6 @@ def main() -> None:
     v = commands.add_parser("verify", help="check a built index against pins.json")
     v.add_argument("index", type=Path)
     v.add_argument("--root", type=Path, help="the library checkout the index was built from; pins its lib-lock.json doesn't name are skipped")
-    g = commands.add_parser("overlay-games", help="add Gamekit from a local games checkout")
-    g.add_argument("root", type=Path)
-    g.add_argument("checkout", type=Path)
     o = commands.add_parser("overlap", help="check a built index's names against micropython-lib's")
     o.add_argument("index", type=Path)
     o.add_argument("--upstream", default=UPSTREAM_INDEX)
@@ -444,8 +414,6 @@ def main() -> None:
         fetch(args.out, args.root_ref, args.pin)
     elif args.command == "lock":
         lock(args.root, args.pin)
-    elif args.command == "overlay-games":
-        overlay_games(args.root, args.checkout)
     elif args.command == "overlap":
         overlap(args.index, args.upstream)
     else:

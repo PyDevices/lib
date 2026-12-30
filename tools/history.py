@@ -351,8 +351,8 @@ def carry_one(index: Path, sources: list[str], cache: Path | None = None, used: 
             # An expired app version cannot come back through ordinary history.
             eligible = [version for version in offered if version not in archived or version not in expired]
             keep = chosen(eligible, entry["version"])
-            if name in ("gamekit", "gamekit-compat"):
-                # An All Apps build names an exact Gamekit source release.
+            if name in ("gamelibs", "gamelibs-compat", "games") or name.startswith("game-"):
+                # An All Apps build names an exact gamelibs source release.
                 keep = _sorted_versions(set(keep).union(eligible))
             if channel in kept_applibs:
                 keep = _sorted_versions(set(keep).union(kept_applibs[channel]))

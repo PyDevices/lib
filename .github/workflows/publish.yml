@@ -174,10 +174,6 @@ jobs:
           persist-credentials: false
           path: games-source
 
-      - name: Add Gamekit to the index build
-        if: steps.games.outputs.ref != ''
-        run: python tools/pins.py overlay-games src games-source
-
       - name: Configure Pages
         id: pages
         uses: actions/configure-pages@v6
@@ -203,7 +199,9 @@ jobs:
       - name: Build the index
         run: |
           export CP_MPY_CROSS="$(python tools/cp_mpy_cross.py --list --out cp-mpy-cross $CP_MPY_CROSS_TAGS)"
-          python src/tools/libbuild.py build --root src --out build --base-url "${{ steps.pages.outputs.base_url }}"
+          args=()
+          if test -d games-source; then args+=(--games-source games-source); fi
+          python src/tools/libbuild.py build --root src --out build --base-url "${{ steps.pages.outputs.base_url }}" "${args[@]}"
 
       - name: Build the older releases asked for
         if: env.OLDER != ''

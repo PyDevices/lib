@@ -551,42 +551,6 @@ class Overrides(unittest.TestCase):
                 pins.with_pins(PINS, [item])
 
 
-class GamekitOverlay(unittest.TestCase):
-    def test_overlays_both_packages_and_preserves_other_sections(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory) / "omnipython"
-            games = Path(directory) / "games"
-            root.mkdir()
-            games.mkdir()
-            (root / "mip-split.toml").write_text(
-                "[gamekit]\ntop-level = true\npypi-desktop = true\n\n"
-                "[gamekit-compat]\ntop-level = true\n\n"
-                "[palettes]\ntop-level = true\n",
-                encoding="utf-8",
-            )
-            (games / "pyproject.toml").write_text('[project]\nversion = "0.11.0"\n', encoding="utf-8")
-            (games / "mip-split.toml").write_text(
-                "[gamekit]\ntop-level = true\n\n"
-                "[gamekit-compat]\ntop-level = true\n",
-                encoding="utf-8",
-            )
-            for name in pins.GAME_PACKAGES:
-                old = root / "packages" / name
-                old.mkdir(parents=True)
-                (old / "obsolete.py").touch()
-                folder = games / "packages" / name
-                folder.mkdir(parents=True)
-                (folder / "manifest.py").touch()
-            pins.overlay_games(root, games)
-            split = pins.tomllib.loads((root / "mip-split.toml").read_text(encoding="utf-8"))
-            self.assertEqual(split, dict.fromkeys(("gamekit", "gamekit-compat", "palettes"), {"top-level": True}))
-            for name in pins.GAME_PACKAGES:
-                copied = root / "packages" / name
-                self.assertFalse((copied / "obsolete.py").exists())
-                self.assertTrue((copied / "manifest.py").is_file())
-                self.assertEqual((copied / "VERSION").read_text(encoding="utf-8"), "0.11.0\n")
-
-
 class FolderLayout(unittest.TestCase):
     """A pinned folder package is found under packages/ or at the top."""
 
