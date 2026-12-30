@@ -324,6 +324,21 @@ class Verifying(unittest.TestCase):
         with redirect_stdout(StringIO()), self.assertRaisesRegex(SystemExit, "no adafruit/index.json"):
             pins.verify(self.index)
 
+    def test_all_apps_requires_its_exact_gamekit_source_manifest(self):
+        root = self.dir / "src"
+        root.mkdir()
+        pins.verify_consumer(self.index, root)
+        (root / "GAMELIBS_REF").write_text("v0.11.0\n")
+        package = self.index / "package" / "py" / "gamelibs"
+        package.mkdir()
+        (package / "latest.json").write_text('{"version":"0.11.1"}')
+        with self.assertRaisesRegex(SystemExit, "missing source version 0.11.0"):
+            pins.verify_consumer(self.index, root)
+        (package / "0.11.0.json").write_text('{"version":"0.11.0"}')
+        with redirect_stdout(StringIO()) as out:
+            pins.verify_consumer(self.index, root)
+        self.assertIn("gamelibs 0.11.0", out.getvalue())
+
 
 class Recording(Checkout):
     def test_pushes_the_pin_to_the_remote(self):

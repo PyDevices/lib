@@ -361,6 +361,21 @@ def package_names(index: Path) -> set[str]:
     return names
 
 
+def verify_consumer(index: Path, root: Path) -> None:
+    """Check that the completed index serves the exact Gamekit All Apps asks for."""
+    request = root / "GAMELIBS_REF"
+    if not request.is_file():
+        return
+    tag = request.read_text(encoding="utf-8").strip()
+    if not tag.startswith("v") or not TAG.fullmatch(tag):
+        raise SystemExit(f"{request}: expected a Gamekit release tag, got {tag!r}")
+    version = _ref_version(tag)
+    manifest = index / "package" / "py" / "gamelibs" / f"{version}.json"
+    if not manifest.is_file() or json.loads(manifest.read_text(encoding="utf-8"))["version"] != version:
+        raise SystemExit(f"gamelibs: the index is missing source version {version} required by All Apps")
+    print(f"gamelibs {version}: source is available for All Apps")
+
+
 def overlap(index: Path, upstream: str = UPSTREAM_INDEX) -> None:
     """No package here is named as one of micropython-lib's.
 
@@ -402,6 +417,9 @@ def main() -> None:
     v = commands.add_parser("verify", help="check a built index against pins.json")
     v.add_argument("index", type=Path)
     v.add_argument("--root", type=Path, help="the library checkout the index was built from; pins its lib-lock.json doesn't name are skipped")
+    c = commands.add_parser("verify-consumer", help="check the completed index for the Games tag All Apps uses")
+    c.add_argument("index", type=Path)
+    c.add_argument("--root", type=Path, required=True)
     o = commands.add_parser("overlap", help="check a built index's names against micropython-lib's")
     o.add_argument("index", type=Path)
     o.add_argument("--upstream", default=UPSTREAM_INDEX)
@@ -414,6 +432,8 @@ def main() -> None:
         fetch(args.out, args.root_ref, args.pin)
     elif args.command == "lock":
         lock(args.root, args.pin)
+    elif args.command == "verify-consumer":
+        verify_consumer(args.index, args.root)
     elif args.command == "overlap":
         overlap(args.index, args.upstream)
     else:

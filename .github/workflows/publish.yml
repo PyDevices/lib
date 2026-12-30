@@ -263,6 +263,9 @@ jobs:
       - name: Keep the files the live index names
         run: python tools/keep.py build/index
 
+      - name: Check that the Gamekit version All Apps needs is on the index
+        run: python tools/pins.py verify-consumer build/index --root src
+
       - name: Prepare the Pages artifact
         run: touch build/index/.nojekyll
 
