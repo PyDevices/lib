@@ -36,11 +36,11 @@
     "ref": "ttfio-v0.1.1"
   },
   "tsmux": {
-    "repository": "PyDevices/omnipython-builds",
+    "repository": "PyDevices/tsmux",
     "ref": "tsmux-v0.1.0"
   },
   "jpegio": {
-    "repository": "PyDevices/omnipython-builds",
+    "repository": "PyDevices/jpegio",
     "ref": "jpegio-v0.1.0"
   },
   "svgio": {
@@ -48,7 +48,7 @@
     "ref": "svgio-v0.1.0"
   },
   "pixelops": {
-    "repository": "PyDevices/omnipython-builds",
+    "repository": "PyDevices/pixelops",
     "ref": "pixelops-v0.1.0"
   },
   "qrio": {
