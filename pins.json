@@ -32,7 +32,7 @@
     "ref": "gifio-v0.1.1"
   },
   "ttfio": {
-    "repository": "PyDevices/omnipython-builds",
+    "repository": "PyDevices/ttfio",
     "ref": "ttfio-v0.1.1"
   },
   "tsmux": {
