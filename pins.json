@@ -28,7 +28,7 @@
     "ref": "v0.2.0"
   },
   "gifio": {
-    "repository": "PyDevices/omnipython-builds",
+    "repository": "PyDevices/gifio",
     "ref": "gifio-v0.1.1"
   },
   "ttfio": {
