@@ -33,7 +33,7 @@
   },
   "ttfio": {
     "repository": "PyDevices/ttfio",
-    "ref": "ttfio-v0.1.1"
+    "ref": "v0.2.0"
   },
   "tsmux": {
     "repository": "PyDevices/omnipython-builds",
