@@ -45,7 +45,7 @@
   },
   "svgio": {
     "repository": "PyDevices/svgio",
-    "ref": "svgio-v0.1.0"
+    "ref": "v0.2.0"
   },
   "pixelops": {
     "repository": "PyDevices/pixelops",
