@@ -21,6 +21,12 @@
 * ``audiocomponent`` and ``audiovorbis`` come from audiodsp. The first
   supplies the controls effects and instruments share. The second is the
   native Ogg Vorbis decoder, one build per architecture.
+* The native modules (``pngio``, ``gifio`` and the rest of ``MODULE_PROFILES``)
+  are released by omnipython-builds (tags ``<name>-vX.Y.Z``, folder
+  ``modules/<name>``) or each by a repository of its own (tags ``vX.Y.Z``,
+  the module at the root). To move one, change its ``repository``: the pinned
+  omnipython-builds tag is still built from there until the new repository's
+  first release replaces it.
 * ``boards`` is a commit, not a release: a merge to the library repository's
   main branch that touched ``board_configs/`` or ``drivers/``. When pinned,
   that commit's two folders replace the ones in the ``omnipython`` checkout, so
@@ -70,10 +76,11 @@ UPSTREAM_INDEX = "https://micropython.org/pi/v2"
 #: Profiles whose tag names a folder of the library repository.
 FOLDER_PROFILES = ("palettes", "pdwidgets")
 
-#: Profiles tagged ``<profile>-vX.Y.Z``: the folder profiles, and pngio,
-#: gifio, ttfio, tsmux, jpegio, svgio, pixelops, qrio, pymunk and picotts, packages omnipython-builds releases, whose index
-#: entries are their native modules from those releases.
-PREFIXED_PROFILES = FOLDER_PROFILES + ("pngio", "gifio", "ttfio", "tsmux", "jpegio", "svgio", "pixelops", "qrio", "pymunk", "picotts")
+#: Packages whose index entries are their native modules from a release, and
+#: the repository that releases the ones without a repository of their own,
+#: tagging each ``<profile>-vX.Y.Z``.
+MODULE_PROFILES = ("pngio", "gifio", "ttfio", "tsmux", "jpegio", "svgio", "pixelops", "qrio", "pymunk", "picotts")
+BUILDS_REPOSITORY = "PyDevices/omnipython-builds"
 
 #: The profile whose ref is a commit of the library repository, and the
 #: folders that commit supplies over the pinned release.
@@ -119,7 +126,8 @@ def apply(profile: str, repository: str, ref: str) -> None:
         return
     if not TAG.match(ref):
         raise SystemExit(f"{ref!r} is not a release tag (vX.Y.Z, optionally rcN, aN, bN or .devN)")
-    prefix = f"{profile}-" if profile in PREFIXED_PROFILES else ""
+    shared = profile in MODULE_PROFILES and expected == BUILDS_REPOSITORY
+    prefix = f"{profile}-" if profile in FOLDER_PROFILES or shared else ""
     if prefix and not ref.startswith(prefix):
         raise SystemExit(f"profile {profile!r} takes a tag starting {prefix!r}, not {ref!r}")
     if not prefix and not ref.startswith("v"):
@@ -248,6 +256,17 @@ def _ref_version(ref: str) -> str:
     return ref.split("-v", 1)[-1].removeprefix("v")
 
 
+def _module_source(name: str, pin: dict) -> tuple[str, str]:
+    """The repository and folder a native module's pinned tag is in.
+
+    The tag's form says which: ``<name>-vX.Y.Z`` is one of omnipython-builds',
+    also after the pin names the module's own repository.
+    """
+    if pin["ref"].startswith(f"{name}-v"):
+        return BUILDS_REPOSITORY, f"modules/{name}"
+    return pin["repository"], "."
+
+
 def lock(root: Path, overrides: list[str] = ()) -> None:
     """Write pinned tags into root/lib-lock.json without downgrading native packages."""
     pins = with_pins(load(), overrides)
@@ -266,7 +285,12 @@ def lock(root: Path, overrides: list[str] = ()) -> None:
             locked_version = version_key(_ref_version(entry["ref"]))
             if pinned_version is None or locked_version is None or pinned_version <= locked_version:
                 raise SystemExit(f"{name}: pins.json says {pin['ref']}, lib-lock.json says {entry['ref']}")
-        if pin["repository"] != entry["repository"]:
+        if name in MODULE_PROFILES:
+            # A root released before or after a move names the other place.
+            if entry["repository"] not in (BUILDS_REPOSITORY, pin["repository"]):
+                raise SystemExit(f"{name}: pins.json says {pin['repository']}, lib-lock.json says {entry['repository']}")
+            entry["repository"], entry["native"] = _module_source(name, pin)
+        elif pin["repository"] != entry["repository"]:
             # A root released before a package moved still names its old
             # repository: pins.json lists that as the package's "formerly".
             if entry["repository"] not in pin.get("formerly", ()):
