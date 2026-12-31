@@ -36,19 +36,19 @@
     "ref": "v0.2.0"
   },
   "tsmux": {
-    "repository": "PyDevices/omnipython-builds",
+    "repository": "PyDevices/tsmux",
     "ref": "tsmux-v0.1.0"
   },
   "jpegio": {
-    "repository": "PyDevices/omnipython-builds",
+    "repository": "PyDevices/jpegio",
     "ref": "jpegio-v0.1.0"
   },
   "svgio": {
-    "repository": "PyDevices/omnipython-builds",
+    "repository": "PyDevices/svgio",
     "ref": "svgio-v0.1.0"
   },
   "pixelops": {
-    "repository": "PyDevices/omnipython-builds",
+    "repository": "PyDevices/pixelops",
     "ref": "pixelops-v0.1.0"
   },
   "qrio": {
@@ -56,11 +56,11 @@
     "ref": "qrio-v0.1.0"
   },
   "pymunk": {
-    "repository": "PyDevices/omnipython-builds",
+    "repository": "PyDevices/pymunk",
     "ref": "pymunk-v0.1.0"
   },
   "picotts": {
-    "repository": "PyDevices/omnipython-builds",
+    "repository": "PyDevices/picotts",
     "ref": "picotts-v0.1.0"
   },
   "audioinstruments": {
