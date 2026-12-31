@@ -60,7 +60,7 @@
     "ref": "pymunk-v0.1.0"
   },
   "picotts": {
-    "repository": "PyDevices/omnipython-builds",
+    "repository": "PyDevices/picotts",
     "ref": "picotts-v0.1.0"
   },
   "audioinstruments": {
