@@ -12,6 +12,8 @@ A release in any of the source repositories sends this repository a request nami
 
 When a package moves to a new repository, its entry in `pins.json` names the new one and lists the old under `formerly`. An omnipython release made before the move still names the old repository in its `lib-lock.json`; the build takes the package from the new one at the pinned tag.
 
+The native modules (`pngio`, `gifio` and the others) can move one at a time from [omnipython-builds](https://github.com/PyDevices/omnipython-builds) to a repository each, named for the module, with the module at its root and plain `vX.Y.Z` tags. Change the module's `repository` in `pins.json` before the first release there. The index keeps building the pinned `<name>-vX.Y.Z` tag from omnipython-builds until that release replaces it.
+
 ## Older releases stay
 
 The pinned release is what `latest.json` holds, so `mip`, `mpremote` and `omip.install` take it. Beside it, each package keeps its newest final release, its newest pre-release (`a`, `b` or `rc`) and its newest dev release, each listed under `versions` in `index.json` with its own `package/<channel>/<name>/<version>.json`. That's what lets `omip.outdated()` and `omip.update()` offer a final release while the pinned one is a dev release.

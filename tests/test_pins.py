@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
@@ -151,10 +152,19 @@ class Applying(Checkout):
             with self.assertRaises(SystemExit, msg=args):
                 pins.apply(*args)
 
-    def test_picotts_is_registered_in_production_pins(self):
-        actual = json.loads((ROOT / "pins.json").read_text())
-        self.assertEqual(actual["picotts"]["repository"], "PyDevices/omnipython-builds")
-        self.assertTrue(actual["picotts"]["ref"].startswith("picotts-v"))
+    def test_a_module_in_its_own_repository_takes_plain_tags(self):
+        clone = self.clone("a")
+        self.use(clone)
+        data = pins.load()
+        data["pngio"]["repository"] = "PyDevices/pngio"
+        pins.save(data)
+        for args in (("pngio", "PyDevices/omnipython-builds", "pngio-v0.1.2"),
+                     ("pngio", "PyDevices/pngio", "pngio-v0.2.0"),
+                     ("pngio", "PyDevices/gifio", "v0.2.0")):
+            with self.assertRaises(SystemExit, msg=args):
+                pins.apply(*args)
+        pins.apply("pngio", "PyDevices/pngio", "v0.2.0")
+        self.assertEqual(pins.load()["pngio"]["ref"], "v0.2.0")
 
     def test_picotts_takes_its_own_prefixed_tag(self):
         self.use(self.clone("a"))
@@ -549,6 +559,36 @@ class Locking(unittest.TestCase):
         self.assertEqual(pins.load()["audioinstruments"]["ref"], "v0.5.6.dev1", "pins.json is left as it was")
 
 
+class ModuleRepositories(unittest.TestCase):
+    """A native module's lib-lock.json entry follows its pinned tag."""
+
+    OLD = {"repository": "PyDevices/omnipython-builds", "ref": "pngio-v0.1.1", "native": "modules/pngio"}
+    NEW = {"repository": "PyDevices/pngio", "ref": "v0.2.0", "native": "."}
+
+    def locked(self, ref, entry, repository="PyDevices/pngio", overrides=()):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "lib-lock.json").write_text(json.dumps({"pinned": {"pngio": entry}}))
+            data = {"pngio": {"repository": repository, "ref": ref}}
+            with unittest.mock.patch.object(pins, "load", return_value=data):
+                pins.lock(root, list(overrides))
+            return json.loads((root / "lib-lock.json").read_text())["pinned"]["pngio"]
+
+    def test_a_release_of_its_own_repository_is_at_the_root(self):
+        self.assertEqual(self.locked("v0.2.0", dict(self.OLD)), self.NEW)
+
+    def test_the_old_tag_is_built_from_omnipython_builds_after_the_move(self):
+        self.assertEqual(self.locked("pngio-v0.1.1", dict(self.OLD)), self.OLD)
+
+    def test_an_older_release_can_be_built_over_a_newer_root(self):
+        got = self.locked("v0.2.0", dict(self.NEW), overrides=["pngio=pngio-v0.1.1"])
+        self.assertEqual(got, self.OLD)
+
+    def test_a_root_that_names_a_third_repository_is_refused(self):
+        with self.assertRaises(SystemExit):
+            self.locked("v0.2.0", dict(self.OLD, repository="PyDevices/gifio"))
+
+
 class Overrides(unittest.TestCase):
     """with_pins() puts --pin profile=ref in place of the pinned refs."""
 
@@ -625,6 +665,14 @@ class Overlap(unittest.TestCase):
 
 
 class ShippedPins(unittest.TestCase):
+    def test_every_native_module_names_omnipython_builds_or_its_own_repository(self):
+        data = json.loads((ROOT / "pins.json").read_text())
+        for name in pins.MODULE_PROFILES:
+            repository, ref = data[name]["repository"], data[name]["ref"]
+            self.assertIn(repository, (pins.BUILDS_REPOSITORY, f"PyDevices/{name}"))
+            if repository == pins.BUILDS_REPOSITORY:
+                self.assertTrue(ref.startswith(f"{name}-v"), ref)
+
     def test_every_folder_profile_is_in_pins_json_with_a_matching_tag(self):
         shipped = json.loads((ROOT / "pins.json").read_text(encoding="utf-8"))
         for name in pins.FOLDER_PROFILES:
