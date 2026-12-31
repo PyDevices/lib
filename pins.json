@@ -61,7 +61,7 @@
   },
   "picotts": {
     "repository": "PyDevices/picotts",
-    "ref": "picotts-v0.1.0"
+    "ref": "v0.2.0"
   },
   "audioinstruments": {
     "repository": "PyDevices/audioinstruments",
