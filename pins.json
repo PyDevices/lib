@@ -32,7 +32,7 @@
     "ref": "gifio-v0.1.1"
   },
   "ttfio": {
-    "repository": "PyDevices/omnipython-builds",
+    "repository": "PyDevices/ttfio",
     "ref": "ttfio-v0.1.1"
   },
   "tsmux": {
@@ -52,7 +52,7 @@
     "ref": "pixelops-v0.1.0"
   },
   "qrio": {
-    "repository": "PyDevices/omnipython-builds",
+    "repository": "PyDevices/qrio",
     "ref": "qrio-v0.1.0"
   },
   "pymunk": {

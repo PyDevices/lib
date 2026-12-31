@@ -11,7 +11,9 @@ The packages come from these repositories:
 | [pygraphics](https://github.com/PyDevices/pygraphics) | `pygraphics` |
 | [pngio](https://github.com/PyDevices/pngio) | `pngio`, as a native module for stock MicroPython, one build per architecture |
 | [gifio](https://github.com/PyDevices/gifio) | `gifio`, as a native module for stock MicroPython, one build per architecture |
-| [omnipython-builds](https://github.com/PyDevices/omnipython-builds) | `jpegio`, `picotts`, `pixelops`, `pymunk`, `qrio`, `svgio`, `ttfio` and `tsmux`, as native modules for stock MicroPython, one build per architecture |
+| [qrio](https://github.com/PyDevices/qrio) | `qrio`, as a native module for stock MicroPython, one build per architecture |
+| [ttfio](https://github.com/PyDevices/ttfio) | `ttfio`, as a native module for stock MicroPython, one build per architecture |
+| [omnipython-builds](https://github.com/PyDevices/omnipython-builds) | `jpegio`, `picotts`, `pixelops`, `pymunk`, `svgio` and `tsmux`, as native modules for stock MicroPython, one build per architecture |
 | [audiodsp](https://github.com/PyDevices/audiodsp) | `audiocomponent` (shared controls installed with `audioinstruments` and `audioeffects`) and `audiovorbis` (the native Ogg Vorbis decoder for stock MicroPython, one build per architecture) |
 | [audioinstruments](https://github.com/PyDevices/audioinstruments), [audioeffects](https://github.com/PyDevices/audioeffects) | `audioinstruments`, `audioeffects` |
 | [apps](https://github.com/PyDevices/apps) | `applibs`: one package holding every library in the repository's `lib/` (applibs.app, applibs.ui and the other parts of applibs, and chatclient, sayso and the rest), each imported under its own name |
