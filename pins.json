@@ -7,6 +7,10 @@
     "repository": "PyDevices/omnipython",
     "ref": null
   },
+  "games": {
+    "repository": "PyDevices/games",
+    "ref": null
+  },
   "palettes": {
     "repository": "PyDevices/omnipython",
     "ref": "palettes-v0.1.1rc1"

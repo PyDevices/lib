@@ -64,7 +64,7 @@ on:
   workflow_dispatch:
     inputs:
       profile:
-        description: Profile to record (omnipython, boards, palettes, pdwidgets, pygraphics, pngio, gifio, ttfio, tsmux, jpegio, svgio, pixelops, qrio, pymunk, picotts, audioinstruments, audioeffects, audiocomponent, audiovorbis, applibs, adafruit). Empty rebuilds from the pins as they are.
+        description: Profile to record (omnipython, boards, games, palettes, pdwidgets, pygraphics, pngio, gifio, ttfio, tsmux, jpegio, svgio, pixelops, qrio, pymunk, picotts, audioinstruments, audioeffects, audiocomponent, audiovorbis, applibs, adafruit). Empty rebuilds from the pins as they are.
         default: ""
         type: string
       repository:
@@ -148,6 +148,32 @@ jobs:
           python tools/pins.py fetch "${args[@]}"
           python tools/pins.py lock src
 
+      - name: Read the Gamekit release pin
+        id: games
+        run: |
+          ref=$(python -c 'import json; print(json.load(open("pins.json"))["games"]["ref"] or "")')
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+      - name: Grant the index builder read access to the Gamekit source
+        if: steps.games.outputs.ref != ''
+        id: games-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.PYDEVICES_APP_ID }}
+          private-key: ${{ secrets.PYDEVICES_APP_PRIVATE_KEY }}
+          owner: PyDevices
+          repositories: games
+          permission-contents: read
+
+      - uses: actions/checkout@v7
+        if: steps.games.outputs.ref != ''
+        with:
+          repository: PyDevices/games
+          ref: ${{ steps.games.outputs.ref }}
+          token: ${{ steps.games-token.outputs.token }}
+          persist-credentials: false
+          path: games-source
+
       - name: Configure Pages
         id: pages
         uses: actions/configure-pages@v6
@@ -173,7 +199,9 @@ jobs:
       - name: Build the index
         run: |
           export CP_MPY_CROSS="$(python tools/cp_mpy_cross.py --list --out cp-mpy-cross $CP_MPY_CROSS_TAGS)"
-          python src/tools/libbuild.py build --root src --out build --base-url "${{ steps.pages.outputs.base_url }}"
+          args=()
+          if test -d games-source; then args+=(--games-source games-source); fi
+          python src/tools/libbuild.py build --root src --out build --base-url "${{ steps.pages.outputs.base_url }}" "${args[@]}"
 
       - name: Build the older releases asked for
         if: env.OLDER != ''
@@ -234,6 +262,9 @@ jobs:
       # the live site's files over for a day (tools/keep.py).
       - name: Keep the files the live index names
         run: python tools/keep.py build/index
+
+      - name: Check that the Gamekit version All Apps needs is on the index
+        run: python tools/pins.py verify-consumer build/index --root src
 
       - name: Prepare the Pages artifact
         run: touch build/index/.nojekyll
