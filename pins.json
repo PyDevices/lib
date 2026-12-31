@@ -44,7 +44,7 @@
     "ref": "jpegio-v0.1.0"
   },
   "svgio": {
-    "repository": "PyDevices/omnipython-builds",
+    "repository": "PyDevices/svgio",
     "ref": "svgio-v0.1.0"
   },
   "pixelops": {
