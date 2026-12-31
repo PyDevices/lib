@@ -41,7 +41,7 @@
   },
   "jpegio": {
     "repository": "PyDevices/jpegio",
-    "ref": "jpegio-v0.1.0"
+    "ref": "v0.2.0"
   },
   "svgio": {
     "repository": "PyDevices/svgio",
