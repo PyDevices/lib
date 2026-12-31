@@ -204,13 +204,16 @@ jobs:
         if: steps.cp-mpy-cross.outputs.cache-hit != 'true'
         run: |
           python -m pip install huffman==0.1.2
-          python tools/cp_mpy_cross.py --out cp-mpy-cross $CP_MPY_CROSS_TAGS
+          read -r -a tags <<< "$CP_MPY_CROSS_TAGS"
+          python tools/cp_mpy_cross.py --out cp-mpy-cross "${tags[@]}"
 
       # An omnipython release older than the CircuitPython channels ignores
       # $CP_MPY_CROSS, and its index has none.
       - name: Build the index
         run: |
-          export CP_MPY_CROSS="$(python tools/cp_mpy_cross.py --list --out cp-mpy-cross $CP_MPY_CROSS_TAGS)"
+          read -r -a tags <<< "$CP_MPY_CROSS_TAGS"
+          CP_MPY_CROSS=$(python tools/cp_mpy_cross.py --list --out cp-mpy-cross "${tags[@]}")
+          export CP_MPY_CROSS
           args=()
           if test -d games-source; then args+=(--games-source games-source); fi
           python src/tools/libbuild.py build --root src --out build --base-url "${{ steps.pages.outputs.base_url }}" "${args[@]}"
@@ -222,7 +225,9 @@ jobs:
           for pin in $OLDER; do pins+=(--pin "$pin"); done
           python tools/pins.py fetch --out older-src "${pins[@]}"
           python tools/pins.py lock older-src "${pins[@]}"
-          export CP_MPY_CROSS="$(python tools/cp_mpy_cross.py --list --out cp-mpy-cross $CP_MPY_CROSS_TAGS)"
+          read -r -a tags <<< "$CP_MPY_CROSS_TAGS"
+          CP_MPY_CROSS=$(python tools/cp_mpy_cross.py --list --out cp-mpy-cross "${tags[@]}")
+          export CP_MPY_CROSS
           python older-src/tools/libbuild.py build --root older-src --out older
 
       - name: Read the pinned Adafruit bundle
