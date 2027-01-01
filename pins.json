@@ -33,7 +33,7 @@
   },
   "ttfio": {
     "repository": "PyDevices/ttfio",
-    "ref": "v0.2.1"
+    "ref": "v0.2.2"
   },
   "tsmux": {
     "repository": "PyDevices/tsmux",
