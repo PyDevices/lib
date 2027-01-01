@@ -665,6 +665,21 @@ class Overlap(unittest.TestCase):
 
 
 class ShippedPins(unittest.TestCase):
+    def test_games_ref_matches_omnipython_release(self):
+        shipped = pins.load()
+        omnipython_ref = shipped["omnipython"]["ref"]
+        games_ref = shipped["games"]["ref"]
+        self.assertRegex(
+            omnipython_ref,
+            r"\Av[0-9]+\.[0-9]+\.[0-9]+\Z",
+            "Set omnipython.ref in pins.json to a vX.Y.Z release tag.",
+        )
+        self.assertEqual(
+            games_ref,
+            omnipython_ref,
+            f"Bump games.ref in pins.json to {omnipython_ref} to match omnipython.ref.",
+        )
+
     def test_every_native_module_names_omnipython_builds_or_its_own_repository(self):
         data = json.loads((ROOT / "pins.json").read_text())
         for name in pins.MODULE_PROFILES:
