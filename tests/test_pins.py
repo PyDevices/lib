@@ -10,6 +10,7 @@ Everything runs against throwaway git repositories; nothing is fetched.
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -664,21 +665,41 @@ class Overlap(unittest.TestCase):
         self.assertIn("::warning::", out.getvalue())
 
 
+FINAL = re.compile(r"\Av([0-9]+)\.([0-9]+)\.([0-9]+)\Z")
+
+
+def games_trails(omnipython_ref, games_ref):
+    """True when a final OmniPython pin is ahead of the Games pin.
+
+    Games publishes first in a release, so Games ahead of OmniPython is the
+    normal window between the two publishes. An OmniPython pre-release is not
+    matched by Games at all.
+    """
+    omnipython = FINAL.match(omnipython_ref)
+    if not omnipython:
+        return False
+    games = FINAL.match(games_ref)
+    if not games:
+        return True
+    return tuple(map(int, games.groups())) < tuple(map(int, omnipython.groups()))
+
+
 class ShippedPins(unittest.TestCase):
-    def test_games_ref_matches_omnipython_release(self):
+    def test_games_ref_keeps_up_with_a_final_omnipython_release(self):
         shipped = pins.load()
         omnipython_ref = shipped["omnipython"]["ref"]
-        games_ref = shipped["games"]["ref"]
-        self.assertRegex(
-            omnipython_ref,
-            r"\Av[0-9]+\.[0-9]+\.[0-9]+\Z",
-            "Set omnipython.ref in pins.json to a vX.Y.Z release tag.",
+        self.assertFalse(
+            games_trails(omnipython_ref, shipped["games"]["ref"]),
+            f"Publish Games {omnipython_ref} so games.ref in pins.json matches omnipython.ref.",
         )
-        self.assertEqual(
-            games_ref,
-            omnipython_ref,
-            f"Bump games.ref in pins.json to {omnipython_ref} to match omnipython.ref.",
-        )
+
+    def test_games_may_lead_but_not_trail(self):
+        self.assertFalse(games_trails("v0.11.0", "v0.11.0"))
+        self.assertFalse(games_trails("v0.10.0", "v0.11.0"))
+        self.assertFalse(games_trails("v0.11.1rc1", "v0.11.0"))
+        self.assertFalse(games_trails("v0.11.1.dev4", "v0.11.0"))
+        self.assertTrue(games_trails("v0.11.0", "v0.10.9"))
+        self.assertTrue(games_trails("v0.11.0", "main"))
 
     def test_every_native_module_names_omnipython_builds_or_its_own_repository(self):
         data = json.loads((ROOT / "pins.json").read_text())
