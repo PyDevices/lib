@@ -49,7 +49,7 @@
   },
   "pixelops": {
     "repository": "PyDevices/pixelops",
-    "ref": "v0.2.0"
+    "ref": "v0.2.1"
   },
   "qrio": {
     "repository": "PyDevices/qrio",
