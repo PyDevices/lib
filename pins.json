@@ -37,7 +37,7 @@
   },
   "tsmux": {
     "repository": "PyDevices/tsmux",
-    "ref": "v0.2.0"
+    "ref": "v0.2.1"
   },
   "jpegio": {
     "repository": "PyDevices/jpegio",
