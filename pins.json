@@ -21,7 +21,7 @@
   },
   "pygraphics": {
     "repository": "PyDevices/pygraphics",
-    "ref": "v0.5.1rc1"
+    "ref": "v0.5.1rc2"
   },
   "pngio": {
     "repository": "PyDevices/pngio",
