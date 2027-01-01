@@ -9,7 +9,7 @@
   },
   "games": {
     "repository": "PyDevices/games",
-    "ref": "v0.11.1.dev1"
+    "ref": "v0.11.0"
   },
   "palettes": {
     "repository": "PyDevices/omnipython",
