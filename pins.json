@@ -53,7 +53,7 @@
   },
   "qrio": {
     "repository": "PyDevices/qrio",
-    "ref": "v0.2.0"
+    "ref": "v0.2.1"
   },
   "pymunk": {
     "repository": "PyDevices/pymunk",
