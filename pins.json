@@ -5,7 +5,7 @@
   },
   "boards": {
     "repository": "PyDevices/omnipython",
-    "ref": null
+    "ref": "f78332ec825ed8d9c5df435228d4d0e21705fc63"
   },
   "games": {
     "repository": "PyDevices/games",
