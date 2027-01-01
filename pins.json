@@ -29,7 +29,7 @@
   },
   "gifio": {
     "repository": "PyDevices/gifio",
-    "ref": "v0.2.0"
+    "ref": "v0.2.1"
   },
   "ttfio": {
     "repository": "PyDevices/ttfio",
