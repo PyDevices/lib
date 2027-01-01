@@ -5,12 +5,14 @@ on:
     paths:
       - 'tools/**'
       - 'tests/**'
+      - 'pins.json'
       - '.github/workflows/test.yml'
   push:
     branches: [main]
     paths:
       - 'tools/**'
       - 'tests/**'
+      - 'pins.json'
       - '.github/workflows/test.yml'
 
 permissions:
