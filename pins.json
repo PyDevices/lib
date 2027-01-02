@@ -83,7 +83,7 @@
   },
   "audiovorbis": {
     "repository": "PyDevices/audiodsp",
-    "ref": "v0.7.1.dev5"
+    "ref": "v0.7.1.dev6"
   },
   "applibs": {
     "repository": "PyDevices/apps",
